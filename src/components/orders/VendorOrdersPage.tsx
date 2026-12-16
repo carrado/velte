@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { vendorOrdersApi } from "@/services/cart";
+import { useRealtimePollInterval } from "@/hooks/useRealtime";
 import { queryKeys } from "@/lib/query-keys";
 import { fmt } from "@/lib/product-price";
 import { displayNgPhone } from "@/lib/orderFulfillment";
@@ -23,9 +25,12 @@ function naira(kobo: number) {
 
 export default function VendorOrdersPage() {
   const queryClient = useQueryClient();
+  const pollMs = useRealtimePollInterval();
   const { data: orders = [], isLoading } = useQuery({
     queryKey: queryKeys.vendorOrders.list(),
     queryFn: () => vendorOrdersApi.list(),
+    refetchInterval: pollMs,
+    refetchOnWindowFocus: true,
   });
 
   const accept = useMutation({
@@ -230,7 +235,13 @@ function OrderCard({
           </div>
           <p className="flex items-start gap-1.5">
             <MapPinIcon size={13} className="mt-0.5 shrink-0 text-gray-400" />
-            <span>{fulfillment.address}</span>
+            <span>
+              {fulfillment.address
+                ? [fulfillment.address, fulfillment.state]
+                    .filter(Boolean)
+                    .join(", ")
+                : "Collecting in person"}
+            </span>
           </p>
         </div>
       ) : (
@@ -259,7 +270,18 @@ function OrderCard({
           )}
         </button>
       )}
-      {order.status === "accepted" && (
+      {order.byol && order.status === "accepted" && (
+        <HandoverPanel order={order} />
+      )}
+      {order.byol && order.status === "dispatched" && (
+        <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-sm text-gray-600">
+          {order.byol.courierKind === "self"
+            ? "Collected by the buyer."
+            : `Handed to ${order.byol.courierName}.`}{" "}
+          Your payout releases once the buyer confirms receipt.
+        </p>
+      )}
+      {!order.byol && order.status === "accepted" && (
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -279,7 +301,7 @@ function OrderCard({
           </button>
         </div>
       )}
-      {order.status === "dispatched" && (
+      {!order.byol && order.status === "dispatched" && (
         <button
           type="button"
           onClick={onDeliver}
@@ -289,6 +311,80 @@ function OrderCard({
           Mark delivered
         </button>
       )}
+    </div>
+  );
+}
+
+// BYOL: the buyer's own courier collects the goods. The vendor hands them over
+// only against the buyer's 6-digit PIN, which the courier says out loud after
+// checking the item. A wrong PIN counts toward a short lockout on the server.
+function HandoverPanel({ order }: { order: CartOrder }) {
+  const queryClient = useQueryClient();
+  const [pin, setPin] = useState("");
+
+  const handover = useMutation({
+    mutationFn: () => vendorOrdersApi.handover(order.id, pin),
+    onSuccess: () => {
+      setPin("");
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.vendorOrders.list(),
+      });
+      toast.success(
+        "Handed over. Your payout releases once the buyer confirms receipt.",
+      );
+    },
+    onError: (error: unknown) => {
+      setPin("");
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't verify that PIN.",
+      );
+    },
+  });
+
+  const courier = order.byol;
+  if (!courier) return null;
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-orange-200 bg-orange-50/60 px-3.5 py-3">
+      <div>
+        <p className="text-sm font-semibold text-gray-900">
+          {courier.courierKind === "self"
+            ? "Buyer collects in person"
+            : `Buyer's own courier: ${courier.courierName}`}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+          {courier.courierKind === "self"
+            ? "The buyer will come to collect this order. Let them check the item, then ask for their 6-digit pickup PIN and enter it below."
+            : `${courier.courierKind === "company" ? "A logistics company" : "A personal rider"} will collect this order. Let them check the item, then ask for the buyer's 6-digit pickup PIN and enter it below.`}
+        </p>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pin.length === 6 && !handover.isPending) handover.mutate();
+        }}
+        className="flex gap-2"
+      >
+        <input
+          value={pin}
+          onChange={(e) =>
+            setPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+          }
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={6}
+          placeholder="6-digit PIN"
+          aria-label="Buyer pickup PIN"
+          className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-surface px-3 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-gray-900 outline-none focus:border-orange-400"
+        />
+        <button
+          type="submit"
+          disabled={pin.length !== 6 || handover.isPending}
+          className="shrink-0 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {handover.isPending ? "Checking…" : "Hand over"}
+        </button>
+      </form>
     </div>
   );
 }

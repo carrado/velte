@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 
+import { GoogleSignInButton } from "@/components/chat/GoogleSignInButton";
 import { TruckIllustration } from "@/components/icons";
 import {
   CheckCircleIcon,
@@ -13,6 +14,7 @@ import {
   PhoneIcon,
   StoreIcon,
 } from "@/components/icons/hero";
+import { OrderDeliveryCard } from "@/components/delivery/OrderDeliveryCard";
 import { displayNgPhone } from "@/lib/orderFulfillment";
 import { cn, formatNaira, timeAgo } from "@/lib/utils";
 import { queryKeys } from "@/lib/query-keys";
@@ -21,7 +23,13 @@ import { useBuyerStore } from "@/store/buyerStore";
 import { useNow } from "@/hooks/useNow";
 import type { CartOrder } from "@/types/cart";
 
-export function OrdersPage() {
+/**
+ * `embedded` is for hosting the list inside another page (a vendor's
+ * "My purchases" tab): no scroll container, no page padding or heading — the
+ * host owns those — and a signed-out state that signs in with Google in place
+ * rather than sending the person to the buyer login.
+ */
+export function OrdersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const buyer = useBuyerStore((s) => s.buyer);
   const now = useNow();
   const { data: orders = [], isLoading } = useQuery({
@@ -29,7 +37,37 @@ export function OrdersPage() {
     queryFn: cartApi.listOrders,
     enabled: Boolean(buyer),
     staleTime: 30_000,
+    // While a Velte delivery company is on a job, its progress (accepted,
+    // collected, on the way, and the delivery code) arrives by polling.
+    refetchInterval: (q) =>
+      q.state.data?.some(
+        (o) =>
+          o.delivery &&
+          ["offered", "accepted", "picked_up", "in_transit"].includes(
+            o.delivery.status,
+          ),
+      )
+        ? 20_000
+        : false,
   });
+
+  if (!buyer && embedded) {
+    return (
+      <div className="rounded-2xl border border-dashed border-gray-200 bg-surface p-8 text-center sm:p-10">
+        <TruckIllustration size={64} className="mx-auto" />
+        <p className="mt-4 text-base font-semibold text-ink">
+          Sign in to see what you&apos;ve bought
+        </p>
+        <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-gray-500">
+          Purchases you make as a customer are tied to a buyer account. Sign in
+          with Google to see them here.
+        </p>
+        <div className="mx-auto mt-5 flex max-w-xs justify-center">
+          <GoogleSignInButton variant="compact" />
+        </div>
+      </div>
+    );
+  }
 
   if (!buyer) {
     return (
@@ -55,6 +93,35 @@ export function OrdersPage() {
     );
   }
 
+  const list = (
+    <>
+      {isLoading ? (
+        <div className="space-y-3">
+          <div className="h-36 rounded-2xl bg-gray-50 animate-pulse" />
+          <div className="h-36 rounded-2xl bg-gray-50 animate-pulse" />
+        </div>
+      ) : orders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-gray-200 bg-surface p-8 text-center sm:p-10">
+          <TruckIllustration size={64} className="mx-auto" />
+          <p className="mt-4 text-base font-semibold text-ink">No orders yet</p>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-gray-500">
+            When you check out from your cart, the order lands here.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <BuyerOrderCard order={order} now={now} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
+  if (embedded) return list;
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="px-4 py-8 sm:px-6 lg:px-10 xl:px-14">
@@ -66,31 +133,7 @@ export function OrdersPage() {
             We hold the payment until the vendor confirms.
           </p>
         </header>
-
-        {isLoading ? (
-          <div className="space-y-3">
-            <div className="h-36 rounded-2xl bg-gray-50 animate-pulse" />
-            <div className="h-36 rounded-2xl bg-gray-50 animate-pulse" />
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 bg-surface p-8 text-center sm:p-10">
-            <TruckIllustration size={64} className="mx-auto" />
-            <p className="mt-4 text-base font-semibold text-ink">
-              No orders yet
-            </p>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-gray-500">
-              When you check out from your cart, the order lands here.
-            </p>
-          </div>
-        ) : (
-          <ul className="space-y-4">
-            {orders.map((order) => (
-              <li key={order.id}>
-                <BuyerOrderCard order={order} now={now} />
-              </li>
-            ))}
-          </ul>
-        )}
+        {list}
       </div>
     </div>
   );
@@ -311,10 +354,68 @@ function OrderReviews({ order }: { order: CartOrder }) {
   );
 }
 
+function PickupPinCard({
+  pin,
+  courierName,
+  self = false,
+}: {
+  pin: string;
+  courierName: string;
+  /** The buyer collects in person, so the PIN is theirs to show. */
+  self?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(pin);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Couldn't copy. Read the PIN out instead.");
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3.5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">
+        {self ? "Your pickup PIN" : `Pickup PIN for ${courierName}`}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p
+          className="font-mono text-3xl font-extrabold tracking-[0.3em] text-ink"
+          aria-label={`Pickup PIN ${pin.split("").join(" ")}`}
+        >
+          {pin}
+        </p>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="cursor-pointer rounded-full border border-orange-300 bg-surface px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-50"
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-gray-600">
+        {self
+          ? "Show this PIN to the vendor when you collect, after checking the item. Anyone without it can't collect your order."
+          : `Give this PIN only to ${courierName}. They say it to the vendor after checking the item, and the vendor hands the order over. Anyone without it can't collect your order.`}
+      </p>
+    </div>
+  );
+}
+
 function BuyerOrderCard({ order, now }: { order: CartOrder; now: number }) {
   const queryClient = useQueryClient();
   const done = order.status === "received" || order.status === "confirmed";
-  const canAct = order.status === "delivered";
+  // A BYOL order never reaches "delivered": the vendor hands it to the buyer's
+  // own courier, so the buyer confirms (or disputes) while it is "dispatched".
+  const withOwnCourier = order.status === "dispatched" && Boolean(order.byol);
+  // A Velte delivery company is tracked: the buyer confirms once it has been
+  // delivered, not while it is still on the road.
+  const viaFirm = Boolean(order.byol?.velteFirm);
+  const canAct = order.status === "delivered" || (withOwnCourier && !viaFirm);
+  const collectsInPerson = order.byol?.courierKind === "self";
 
   const confirm = useMutation({
     mutationFn: () => cartApi.confirmReceipt(order.id),
@@ -388,7 +489,13 @@ function BuyerOrderCard({ order, now }: { order: CartOrder; now: number }) {
           )}
         >
           {done ? <CheckCircleIcon size={12} /> : <ClockIcon size={12} />}
-          {STATUS_LABEL[order.status] ?? "Preparing"}
+          {withOwnCourier
+            ? collectsInPerson
+              ? "Collected"
+              : viaFirm
+                ? "On the way"
+                : "With your courier"
+            : (STATUS_LABEL[order.status] ?? "Preparing")}
         </span>
       </div>
 
@@ -410,6 +517,46 @@ function BuyerOrderCard({ order, now }: { order: CartOrder; now: number }) {
         <span>You paid</span>
         <span>{formatNaira(order.totalKobo)}</span>
       </div>
+
+      {order.delivery && <OrderDeliveryCard order={order} now={now} />}
+
+      {order.pickupPin && order.byol && (
+        <PickupPinCard
+          pin={order.pickupPin}
+          courierName={order.byol.courierName}
+          self={collectsInPerson}
+        />
+      )}
+      {collectsInPerson && order.pickupPoint && (
+        <div className="rounded-xl bg-gray-50 px-3 py-3 space-y-1.5 text-sm text-gray-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Collect it from
+          </p>
+          <p className="flex items-start gap-1.5">
+            <MapPinIcon size={13} className="mt-0.5 shrink-0 text-gray-400" />
+            <span>
+              {[
+                order.pickupPoint.address,
+                order.pickupPoint.area,
+                order.pickupPoint.state,
+              ]
+                .filter(Boolean)
+                .join(", ") || "Ask the vendor for the pickup address."}
+            </span>
+          </p>
+          {order.pickupPoint.phone && (
+            <p className="inline-flex items-center gap-1.5">
+              <PhoneIcon size={13} className="text-gray-400" />
+              {displayNgPhone(order.pickupPoint.phone)}
+            </p>
+          )}
+        </div>
+      )}
+      {collectsInPerson && order.status === "paid" && (
+        <p className="text-xs text-gray-500">
+          You'll see the pickup address here once the vendor accepts your order.
+        </p>
+      )}
 
       {canAct && (
         <div className="flex gap-2 pt-1">
@@ -435,6 +582,15 @@ function BuyerOrderCard({ order, now }: { order: CartOrder; now: number }) {
         <OrderReviews order={order} />
       )}
 
+      {withOwnCourier && !viaFirm && order.confirmBy && (
+        <p className="text-xs text-gray-500">
+          {collectsInPerson
+            ? "You collected this order. Confirm once you have checked it."
+            : `${order.byol?.courierName} collected this order. Confirm once it arrives.`}{" "}
+          If you do neither, the payout releases after the confirmation window.
+        </p>
+      )}
+
       {order.status === "delivered" && order.confirmBy && (
         <p className="text-xs text-gray-500">
           If you do neither, the payout releases after the confirmation window,
@@ -451,7 +607,13 @@ function BuyerOrderCard({ order, now }: { order: CartOrder; now: number }) {
           </p>
           <p className="flex items-start gap-1.5">
             <MapPinIcon size={13} className="mt-0.5 shrink-0 text-gray-400" />
-            <span>{order.fulfillment.address}</span>
+            <span>
+              {order.fulfillment.address
+                ? [order.fulfillment.address, order.fulfillment.state]
+                    .filter(Boolean)
+                    .join(", ")
+                : "You collect this in person"}
+            </span>
           </p>
         </div>
       )}

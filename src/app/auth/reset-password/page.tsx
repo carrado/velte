@@ -41,10 +41,15 @@ function ResetPasswordForm() {
 
   const resetMutation = useMutation({
     mutationFn: (data: { email: string; otp: string; password: string }) =>
-      api.post("/api/auth/reset-password", data),
-    onSuccess: () => {
+      api.post<{ accountTypes?: string[] }>("/api/auth/reset-password", data),
+    onSuccess: (res) => {
       toast.success("Password updated! You can now sign in.");
-      router.push("/auth/login");
+      // A logistics firm signs in on its own page; anyone who also has a
+      // vendor or buyer account on this address goes to the main one.
+      const types = res?.accountTypes ?? [];
+      const firmOnly =
+        types.length > 0 && types.every((t) => t === "logistics");
+      router.push(firmOnly ? "/logistics/login" : "/auth/login");
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to reset password");

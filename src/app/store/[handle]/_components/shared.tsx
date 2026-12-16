@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { fmt } from "@/lib/product-price";
 import { ProtectedImage } from "@/components/ProtectedImage";
+import { HubLink } from "@/components/hub/HubLink";
 import { optimizedImageUrl } from "@/lib/cloudinary";
 import { resolveGalleryImages } from "@/lib/media";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -164,7 +164,7 @@ export function OfferingCard({
 
   return (
     <div className="bg-surface border rounded-2xl border-gray-100 shadow-sm overflow-hidden transition-shadow duration-200 hover:shadow-md flex flex-col h-full">
-      <Link href={detailHref} className="relative block">
+      <HubLink href={detailHref} className="relative block">
         <OfferingMedia product={product} aspectClassName="aspect-[4/3]" />
         <span className="absolute top-2.5 left-2.5 flex items-center gap-1 px-2 py-1 bg-black/50 backdrop-blur-sm text-white text-[11px] font-semibold rounded-full">
           <KindIcon size={11} />
@@ -176,15 +176,15 @@ export function OfferingCard({
             {images.length}
           </span>
         )}
-      </Link>
+      </HubLink>
 
       <div className="p-3 sm:p-4 flex flex-col flex-1 gap-2">
-        <Link
+        <HubLink
           href={detailHref}
           className="text-sm font-semibold text-gray-800 leading-snug line-clamp-2 min-w-0 hover:text-orange-600"
         >
           {product.name}
-        </Link>
+        </HubLink>
         {product.description && (
           <p
             ref={descRef}
@@ -194,12 +194,12 @@ export function OfferingCard({
           </p>
         )}
         {hasMore && (
-          <Link
+          <HubLink
             href={detailHref}
             className="self-start text-[12px] font-semibold text-orange-600 hover:text-orange-700 underline"
           >
             See more
-          </Link>
+          </HubLink>
         )}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2.5 mt-auto border-t border-gray-100">
           <Price product={product} />

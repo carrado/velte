@@ -10,18 +10,21 @@ import { CartButton } from "@/components/cart/CartDrawer";
 import LogoutModal from "@/components/LogOutModal";
 import { HubLink } from "@/components/hub/HubLink";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";
+import { CreditsHeaderMeter } from "@/components/credits/CreditsHeaderMeter";
 import { ThemeToggleButton } from "@/components/landing/ThemeToggleButton";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { VelteLogo } from "@/components/VelteLogo";
 import { BellIcon } from "@/components/icons/hero";
 import {
   BarChartIcon,
+  ClipboardListIcon,
   CreditCardIcon,
   CrownIcon,
   FeedIcon,
   GiftIcon,
   LogOutIcon,
   SettingsIcon,
+  ShoppingCartIcon,
   StoreIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -52,12 +55,15 @@ export function HubHeader({
   const chipRef = useRef<HTMLButtonElement>(null);
   const { signOut, busy: signingOut } = useAccountSignOut();
   const isEnterprise = isEnterpriseVendor(userDetails);
+  // Buyer-only mobile: feed/cart/alerts live in the bottom nav; search sits
+  // between logo and avatar on one row.
+  const isBuyerOnly = Boolean(buyer) && !userDetails;
 
   const vendorDashboardId = userDetails?.id ?? buyer?.linkedVendorId ?? null;
   const dashboardNeedsSignIn = !userDetails && Boolean(buyer?.linkedVendorId);
   const notificationsHref = userDetails?.id
     ? "/notifications"
-    : "/chat/notifications";
+    : "/notifications";
   const account = userDetails
     ? {
         avatar: userDetails.avatar,
@@ -79,13 +85,20 @@ export function HubHeader({
         className={
           hideSearch
             ? "sticky top-0 z-30 flex h-16 items-center justify-between gap-4 px-3.5 sm:px-6 border-b border-gray-200 dark:border-white/10 bg-surface/95 dark:bg-surface/95 backdrop-blur-md"
-            : "sticky top-0 z-30 flex flex-col border-b border-gray-200 dark:border-white/10 bg-surface/95 dark:bg-surface/95 backdrop-blur-md px-3.5 sm:px-6 md:grid md:h-16 md:grid-cols-[auto_minmax(0,34rem)_auto] md:items-center md:justify-between md:gap-4 lg:gap-8"
+            : isBuyerOnly
+              ? "sticky top-0 z-30 flex h-16 items-center gap-2.5 px-3.5 sm:px-6 border-b border-gray-200 dark:border-white/10 bg-surface/95 dark:bg-surface/95 backdrop-blur-md md:grid md:grid-cols-[auto_minmax(0,34rem)_auto] md:justify-between md:gap-4 lg:gap-8"
+              : "sticky top-0 z-30 flex flex-col border-b border-gray-200 dark:border-white/10 bg-surface/95 dark:bg-surface/95 backdrop-blur-md px-3.5 sm:px-6 md:grid md:h-16 md:grid-cols-[auto_minmax(0,34rem)_auto] md:items-center md:justify-between md:gap-4 lg:gap-8"
         }
       >
-        <div className="flex h-16 shrink-0 items-center justify-between gap-2 w-full md:w-auto md:contents">
+        <div
+          className={cn(
+            "flex h-16 shrink-0 items-center gap-2 w-full md:w-auto md:contents",
+            isBuyerOnly ? "h-full" : "justify-between",
+          )}
+        >
           <div className="flex shrink-0 items-center">
             <HubLink
-              href={userDetails ? "/wallet" : buyer ? "/chat" : "/"}
+              href={userDetails ? "/wallet" : buyer ? "/hub" : "/"}
               className="shrink-0"
             >
               <VelteLogo
@@ -97,62 +110,101 @@ export function HubHeader({
             </HubLink>
           </div>
           {!hideSearch && (
-            <div className="hidden min-w-0 md:block max-w-xl w-full">
-              <AskVelteSearchBar className="w-full" />
+            <div
+              className={cn(
+                "min-w-0 max-w-xl",
+                isBuyerOnly ? "flex-1 md:w-full" : "hidden md:block w-full",
+              )}
+            >
+              <AskVelteSearchBar
+                className="w-full"
+                size={isBuyerOnly ? "sm" : "md"}
+              />
             </div>
           )}
           <div
             className={cn(
-              "flex items-center",
-              account
-                ? "flex-1 justify-between ml-6 sm:ml-0 sm:flex-initial sm:justify-end sm:gap-2.5"
-                : "shrink-0 justify-end gap-1.5 sm:gap-2.5",
+              "flex items-center shrink-0",
+              isBuyerOnly
+                ? "justify-end gap-1.5 sm:gap-2.5"
+                : account
+                  ? "flex-1 justify-between ml-6 sm:ml-0 sm:flex-initial sm:justify-end sm:gap-2.5"
+                  : "justify-end gap-1.5 sm:gap-2.5",
             )}
           >
             {account ? (
               <>
-                {userDetails && (
+                {/* Hub and cart. A buyer reaches those from the bottom nav, so
+                    this cluster is vendor-only. Notifications stay up here. */}
+                <div
+                  className={cn(
+                    "items-center gap-1.5 sm:gap-2.5",
+                    isBuyerOnly ? "hidden" : "flex",
+                  )}
+                >
+                  {userDetails && (
+                    <HubLink
+                      href="/store"
+                      className="inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap active:scale-95"
+                      aria-label="My Store"
+                      title="My Store"
+                    >
+                      <StoreIcon size={18} className="shrink-0" />
+                      <span className="hidden md:inline text-sm font-semibold whitespace-nowrap text-gray-800 dark:text-ink">
+                        My Store
+                      </span>
+                    </HubLink>
+                  )}
                   <HubLink
-                    href="/store"
+                    href="/hub"
                     className="inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap active:scale-95"
-                    aria-label="My Store"
-                    title="My Store"
+                    aria-label="Vendor's Hub"
+                    title="Vendor's Hub"
                   >
-                    <StoreIcon size={18} className="shrink-0" />
+                    <FeedIcon size={18} className="shrink-0" />
                     <span className="hidden md:inline text-sm font-semibold whitespace-nowrap text-gray-800 dark:text-ink">
-                      My Store
+                      Vendor&apos;s Hub
                     </span>
                   </HubLink>
-                )}
+                  <CartButton />
+                  {!isBuyerOnly && (
+                    <button
+                      type="button"
+                      className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-gray-700 dark:text-ink/80 hover:bg-gray-100 dark:hover:bg-white/10 md:hidden transition-colors active:scale-95 cursor-pointer"
+                      onClick={() => navigate(notificationsHref)}
+                      aria-label="Notifications"
+                    >
+                      <BellIcon size={18} />
+                      {hasUnread && (
+                        <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-orange-500" />
+                      )}
+                    </button>
+                  )}
+                  <div className="hidden md:block">
+                    <NotificationDropdown />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <ThemeToggleButton className="focus-visible:ring-offset-surface" />
+            )}
+            {account && isBuyerOnly && (
+              <>
                 <HubLink
-                  href="/hub"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap active:scale-95"
-                  aria-label="Vendor's Hub"
-                  title="Vendor's Hub"
-                >
-                  <FeedIcon size={18} className="shrink-0" />
-                  <span className="hidden md:inline text-sm font-semibold whitespace-nowrap text-gray-800 dark:text-ink">
-                    Vendor&apos;s Hub
-                  </span>
-                </HubLink>
-                <CartButton />
-                <button
-                  type="button"
-                  className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-gray-700 dark:text-ink/80 hover:bg-gray-100 dark:hover:bg-white/10 md:hidden transition-colors active:scale-95 cursor-pointer"
-                  onClick={() => navigate(notificationsHref)}
+                  href="/notifications"
+                  className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-gray-700 dark:text-ink/80 hover:bg-gray-100 dark:hover:bg-white/10 md:hidden transition-colors active:scale-95"
                   aria-label="Notifications"
                 >
                   <BellIcon size={18} />
                   {hasUnread && (
                     <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-orange-500" />
                   )}
-                </button>
+                </HubLink>
                 <div className="hidden md:block">
                   <NotificationDropdown />
                 </div>
+                <CreditsHeaderMeter />
               </>
-            ) : (
-              <ThemeToggleButton className="focus-visible:ring-offset-surface" />
             )}
             {account && (
               <>
@@ -164,7 +216,12 @@ export function HubHeader({
                   aria-expanded={menuOpen}
                   aria-label="Your account"
                   title={buyer?.email ?? undefined}
-                  className="flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-2 min-w-0 p-0 sm:pl-1.5 sm:pr-3 rounded-full border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0 active:scale-95"
+                  className={cn(
+                    "flex h-9 cursor-pointer items-center justify-center gap-2 min-w-0 rounded-full border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0 active:scale-95",
+                    isBuyerOnly
+                      ? "w-9 p-0 md:w-auto md:pl-1.5 md:pr-3"
+                      : "w-9 p-0 sm:w-auto sm:pl-1.5 sm:pr-3",
+                  )}
                 >
                   <div className="relative flex shrink-0 items-center justify-center">
                     <Avatar
@@ -175,7 +232,12 @@ export function HubHeader({
                     />
                     {isEnterprise && <EnterpriseAvatarBadge size="sm" />}
                   </div>
-                  <span className="hidden sm:block max-w-[140px] truncate text-xs font-semibold text-gray-800 dark:text-ink">
+                  <span
+                    className={cn(
+                      "max-w-[140px] truncate text-xs font-semibold text-gray-800 dark:text-ink",
+                      isBuyerOnly ? "hidden md:block" : "hidden sm:block",
+                    )}
+                  >
                     {account.name}
                   </span>
                 </button>
@@ -236,6 +298,29 @@ export function HubHeader({
                         />
                         <span>Referrals</span>
                       </HubLink>
+                      {/* The vendor sidebar only exists from lg up. */}
+                      <HubLink
+                        href="/requests"
+                        onClick={() => setMenuOpen(false)}
+                        className={cn(menuItemClass, "lg:hidden")}
+                      >
+                        <ClipboardListIcon
+                          size={17}
+                          className="shrink-0 text-gray-400"
+                        />
+                        <span>My Requests</span>
+                      </HubLink>
+                      <HubLink
+                        href="/shopping-plan"
+                        onClick={() => setMenuOpen(false)}
+                        className={cn(menuItemClass, "lg:hidden")}
+                      >
+                        <ShoppingCartIcon
+                          size={17}
+                          className="shrink-0 text-gray-400"
+                        />
+                        <span>Shopping Plans</span>
+                      </HubLink>
                       <HubLink
                         href="/hub/community"
                         onClick={() => setMenuOpen(false)}
@@ -286,7 +371,7 @@ export function HubHeader({
                       <HubLink
                         href="/referrals"
                         onClick={() => setMenuOpen(false)}
-                        className={cn(menuItemClass, "md:hidden")}
+                        className={menuItemClass}
                       >
                         <GiftIcon
                           size={17}
@@ -351,7 +436,7 @@ export function HubHeader({
           </div>
         </div>
 
-        {!hideSearch && (
+        {!hideSearch && !isBuyerOnly && (
           <div className="w-full pb-3 md:hidden">
             <AskVelteSearchBar className="w-full" />
           </div>

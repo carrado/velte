@@ -1,5 +1,6 @@
 // services/users.ts
 import { api } from "@/lib/api-client";
+import { goToServiceUnavailable } from "@/lib/serviceUnavailable";
 import { useUserStore } from "@/store/userStore";
 import { useBuyerStore } from "@/store/buyerStore";
 import { SEARCH_CONVERSATION_ID_STORAGE_KEY } from "@/lib/searchConversation";
@@ -102,6 +103,10 @@ export const usersApi = {
       const res = await fetch("/api/auth/session", {
         credentials: "same-origin",
       });
+      if (res.status === 503) {
+        goToServiceUnavailable();
+        return null;
+      }
       if (!res.ok) return null;
       const data = (await res.json()) as { user?: User; vendor?: User };
       const user = data.user ?? data.vendor ?? null;

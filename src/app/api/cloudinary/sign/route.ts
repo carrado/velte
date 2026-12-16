@@ -17,7 +17,12 @@ export async function POST(req: Request) {
     const profile = body.profile === "advert" ? "advert" : "default";
     const signResult = signCloudinaryUpload({ folder, profile });
 
-    return NextResponse.json(signResult);
+    // Credentials stay on the server. The browser uploads through
+    // POST /api/cloudinary/upload; this route is only a folder/mode check.
+    return NextResponse.json({
+      mode: signResult.mode,
+      folder: signResult.folder,
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to sign Cloudinary upload";

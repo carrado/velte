@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { VelteLogo } from "@/components/VelteLogo";
 import { useEffect, useRef, useState } from "react";
 import { useUserStore } from "@/store/userStore";
 import { useBuyerStore } from "@/store/buyerStore";
 import { useChatHistoryStore } from "@/store/chatHistoryStore";
 import {
+  BellIcon,
   LogOutIcon,
   MenuIcon,
   StoreIcon,
   WalletIcon,
 } from "@/components/icons/hero";
+import { fetchNotifications } from "@/services/notifications";
 import { CreditCardIcon, FeedIcon, GiftIcon } from "@/components/icons";
 import {
   EnterpriseAvatarBadge,
@@ -21,10 +25,12 @@ import { cn } from "@/lib/utils";
 import { getInitial } from "@/lib/initials";
 import { Avatar } from "@/components/Avatar";
 import { CreditsButton } from "@/components/credits/CreditsModal";
+import { CreditsHeaderMeter } from "@/components/credits/CreditsHeaderMeter";
 import { CartButton } from "@/components/cart/CartDrawer";
 import AnchoredPopover from "@/components/AnchoredPopover";
 import { useAccountSignOut } from "@/hooks/useAccountSignOut";
 import { LogoutConfirmModal } from "@/components/chat/LogoutConfirmModal";
+import { useNavigation } from "@/components/chat/ChatNavigationProgressContext";
 
 // The /chat shell's top bar: the logo, a way into the buyer's own
 // conversation history, and — for a signed-in VENDOR — a link back to their
@@ -172,6 +178,20 @@ export function ChatHeader() {
   // flags rather than one avoids the confirm modal's own open/close from
   // being read as "the account menu is open" by anything else watching it.
   const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const { navigate } = useNavigation();
+  const pathname = usePathname();
+  const signedIn = Boolean(userDetails || buyer);
+  // The unread count used to live on the sidebar's Notifications row. Same
+  // query key as the notifications page, so marking them read clears this
+  // badge without a second request.
+  const { data: notificationData } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: fetchNotifications,
+    enabled: signedIn,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const unreadCount = notificationData?.unreadCount ?? 0;
 
   const menuItemClass =
     "flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-gray-50";
@@ -202,14 +222,17 @@ export function ChatHeader() {
             <CreditCardIcon size={17} className="shrink-0 text-gray-400" />
             <span>Billing</span>
           </Link>
-          <Link
-            href="/referrals"
-            onClick={() => setMenuOpen(false)}
-            className={cn(menuItemClass, "md:hidden")}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/referrals");
+            }}
+            className={cn(menuItemClass, userDetails && "md:hidden")}
           >
             <GiftIcon size={17} className="shrink-0 text-gray-400" />
             <span>Referrals</span>
-          </Link>
+          </button>
           <Link
             href={`/${vendorDashboardId}/wallet`}
             onClick={() => setMenuOpen(false)}
@@ -243,14 +266,17 @@ export function ChatHeader() {
             <CreditCardIcon size={17} className="shrink-0 text-gray-400" />
             <span>Billing</span>
           </Link>
-          <Link
-            href="/referrals"
-            onClick={() => setMenuOpen(false)}
-            className={cn(menuItemClass, "md:hidden")}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/referrals");
+            }}
+            className={menuItemClass}
           >
             <GiftIcon size={17} className="shrink-0 text-gray-400" />
             <span>Referrals</span>
-          </Link>
+          </button>
           <Link
             href="/join"
             onClick={() => setMenuOpen(false)}
@@ -318,13 +344,11 @@ export function ChatHeader() {
           }
           {/* "/" for a guest and for a vendor — a vendor's "/" is bounced to
             their dashboard by proxy.ts, which is where the logo should take
-            them anyway. For a signed-in BUYER it points at /chat directly:
-            proxy.ts now sends their "/" here too (they belong in the chat,
-            not the marketing site), and routing a click through a server
-            redirect to land where they already are is a round trip for
-            nothing. */}
+            them anyway. For a signed-in BUYER it points at /hub directly — their
+            home since 2026-12-03, and where proxy.ts sends their "/" too —
+            which saves a server redirect round trip. */}
           <Link
-            href={userDetails ? "/wallet" : buyer ? "/chat" : "/"}
+            href={userDetails ? "/wallet" : buyer ? "/hub" : "/"}
             className="shrink-0"
           >
             <VelteLogo
@@ -338,7 +362,7 @@ export function ChatHeader() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <Link
             href="/hub"
-            className="inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap"
+            className="hidden md:inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap"
             aria-label="Vendor's Hub"
             title="Vendor's Hub"
           >
@@ -348,12 +372,50 @@ export function ChatHeader() {
             </span>
           </Link>
           <CartButton />
+          {signedIn && (
+            <Link
+              href="/notifications"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications, ${unreadCount} unread`
+                  : "Notifications"
+              }
+              aria-current={pathname === "/notifications" ? "page" : undefined}
+              onClick={(e) => {
+                if (
+                  e.defaultPrevented ||
+                  e.button !== 0 ||
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.shiftKey ||
+                  e.altKey
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                navigate("/notifications");
+              }}
+              className={cn(
+                "relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
+                pathname === "/notifications"
+                  ? "bg-orange-50 text-orange-600"
+                  : "text-gray-700 hover:bg-gray-100 dark:text-ink/80 dark:hover:bg-white/5",
+              )}
+            >
+              <BellIcon size={18} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-semibold leading-none text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          )}
           {userDetails ? (
             // A vendor who wandered in from their own dashboard — send them
             // back to it (their wallet, specifically) rather than showing a
             // CTA to sign up for an account they already have.
             <div className="flex min-w-0 items-center gap-1">
-              <CreditsButton className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900">
+              <CreditsButton className="hidden md:flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900">
                 {/* 20, up from 16 (2026-09-05, per explicit request) — the
                   wallet was reading as a decoration beside its own label
                   rather than as the thing you tap. */}
@@ -396,13 +458,7 @@ export function ChatHeader() {
             // deal; it exists so they can see which account their history
             // belongs to, which matters most on a shared phone.
             <div className="flex min-w-0 items-center gap-1">
-              <CreditsButton className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900">
-                {/* 20, up from 16 (2026-09-05, per explicit request) — the
-                  wallet was reading as a decoration beside its own label
-                  rather than as the thing you tap. */}
-                <WalletIcon size={20} className="shrink-0" />
-                <span>Top up</span>
-              </CreditsButton>
+              <CreditsHeaderMeter />
               {/* Now a trigger, reversing the "deliberately not a link" note
                 that used to sit here. The reasoning behind that note still
                 holds — there is no buyer PROFILE page and building one isn't
@@ -438,7 +494,7 @@ export function ChatHeader() {
                 (2026-09-05) — CreditsModal already shows a sign-in offer
                 instead of the top-up field for a signed-out tap, so there's
                 nothing broken about surfacing it here too. */}
-              <CreditsButton className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 sm:px-3 text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900">
+              <CreditsButton className="hidden md:flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 sm:px-3 text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900">
                 {/* 20, up from 16 (2026-09-05, per explicit request) — the
                   wallet was reading as a decoration beside its own label
                   rather than as the thing you tap. */}
@@ -453,7 +509,7 @@ export function ChatHeader() {
                 Sign in
               </Link>
               <Link
-                href="/auth/signup"
+                href="/auth/signup?redirect=/chat"
                 className="flex items-center h-8 sm:h-auto px-3 sm:px-4 sm:py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold sm:font-medium transition-colors whitespace-nowrap"
               >
                 Sell on Velte

@@ -29,7 +29,7 @@ export function StandalonePublicGuard() {
     if (!isBlockedInStandalone(pathname)) return;
     // replace(), not assign — the blocked page must not be left one
     // back-press away, which would bounce the person straight back into it.
-    window.location.replace("/welcome");
+    window.location.replace("/auth/login");
   }, [isStandalone, pathname]);
 
   return null;

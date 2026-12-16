@@ -905,10 +905,9 @@ export function RequestsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      {/* Full width, not centered (2026-09-12, explicit request) — this and
-          Notifications are the two pages reached from the sidebar menu
-          rather than the narrow chat thread, so there's no reason to cap
-          them to the thread's own reading width. */}
+      {/* Full width, not centered (2026-09-12, explicit request) — this page
+          is a list, not the narrow chat thread, so there's no reason to cap
+          it to the thread's own reading width. */}
       <div className="px-4 py-8 sm:px-6 lg:px-10 xl:px-14">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>

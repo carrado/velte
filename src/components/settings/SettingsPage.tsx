@@ -839,13 +839,13 @@ function AccountSettingsPanel() {
 // ══════════════════════════════════════════════════════════════════════════════
 
 function PayoutAccountSection() {
-  const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
 
-  const { data: payout, isLoading } = useQuery({
-    queryKey: queryKeys.payouts.account,
-    queryFn: () => payoutsApi.get(),
-  });
+  // Read from the session (`user.payout`), which the dashboard layout
+  // refreshes on every mount — no request of its own. `undefined` means the
+  // session hasn't said yet; `null` means it did and none is on file.
+  const payout = useUserStore((s) => s.user?.payout);
+  const isLoading = payout === undefined;
 
   // A vendor with no account on file gets the form straight away, without
   // pressing anything — `editing` only covers replacing one they already have.
@@ -854,7 +854,7 @@ function PayoutAccountSection() {
   const removeMutation = useMutation({
     mutationFn: () => payoutsApi.remove(),
     onSuccess: () => {
-      queryClient.setQueryData(queryKeys.payouts.account, null);
+      useUserStore.getState().updateUser({ payout: null });
       toast.success("Payout account removed");
     },
     onError: (error: unknown) => {
@@ -1037,7 +1037,7 @@ function LogoutSection() {
       // logout handler for why (drops the pre-logout page from history so
       // the back button can't return to it, and it can't be bfcache-served
       // without a fresh middleware auth check).
-      window.location.replace(isStandalone ? "/welcome" : "/");
+      window.location.replace(isStandalone ? "/auth/login" : "/");
     },
     onError: (error: unknown) => {
       toast.error(error instanceof Error ? error.message : "Logout failed");

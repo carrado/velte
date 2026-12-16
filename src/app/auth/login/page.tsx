@@ -66,7 +66,7 @@ function LoginForm() {
     const dest =
       redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
         ? redirectTo
-        : "/";
+        : "/hub";
     router.replace(dest);
   }
 
@@ -82,7 +82,7 @@ function LoginForm() {
           redirectTo.startsWith("/") &&
           !redirectTo.startsWith("//")
             ? redirectTo
-            : "/chat";
+            : "/hub";
         router.replace(dest);
       } else {
         const dest =

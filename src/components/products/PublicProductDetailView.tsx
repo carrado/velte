@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -23,10 +22,14 @@ import {
   ShoppingCart,
 } from "lucide-react";
 
-import { Avatar } from "@/components/Avatar";
+import {
+  EnterpriseAvatarBadge,
+  EnterpriseBadge,
+} from "@/components/EnterpriseBadge";
 import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
 import { CreditsModalProvider } from "@/components/credits/CreditsModal";
 import { HubHeader } from "@/components/hub/HubHeader";
+import { HubLink } from "@/components/hub/HubLink";
 import { HubLockedModal } from "@/components/hub/HubLockedModal";
 import { HubNotificationsSync } from "@/components/hub/HubNotificationsSync";
 import { NavigationProgressProvider } from "@/components/hub/HubNavigationProgressContext";
@@ -34,27 +37,180 @@ import Navbar from "@/components/landing/Navbar";
 import { AddToCartSheet } from "@/components/cart/AddToCartSheet";
 import { ProductDeliveryPickup } from "@/components/products/ProductDeliveryPickup";
 import { ByolModal } from "@/components/products/ByolModal";
+import { useCartStore } from "@/store/cartStore";
+import { useDeliveryCheck } from "@/hooks/useDeliveryCheck";
+import { ProtectedImage } from "@/components/ProtectedImage";
 import {
   ProtectedPosterPreview,
   PosterPreviewLightbox,
 } from "@/components/hub/ProtectedPosterPreview";
-import TabBar from "@/components/TabBar";
 import {
   BadgeCheckIcon,
   HeartIcon,
   MapPinIcon,
   PackageIcon,
   StarIcon,
-  WhatsAppIcon,
 } from "@/components/icons";
 import { buildChatLink } from "@/lib/chatLink";
 import { getInitial } from "@/lib/initials";
 import { resolveGalleryImages } from "@/lib/media";
 import { fmt } from "@/lib/product-price";
 import { cn } from "@/lib/utils";
+import { useBuyerStore } from "@/store/buyerStore";
+import { useUserStore } from "@/store/userStore";
 import { isEnterpriseVendor } from "@/lib/enterprise";
 import { toast } from "sonner";
 import type { PublicProductDetail, ReviewSummary } from "@/types/store";
+
+/** Store avatar — proxied media refs need ProtectedImage, not a raw <img>. */
+function StoreAvatar({
+  name,
+  src,
+  isEnterprise,
+  className,
+}: {
+  name: string;
+  src: string | null;
+  isEnterprise: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={cn("relative inline-flex shrink-0", className)}>
+      <span className="h-12 w-12 overflow-hidden rounded-2xl ring-2 ring-surface shadow-xs bg-orange-500 text-white flex items-center justify-center text-base font-bold">
+        {src ? (
+          <ProtectedImage
+            src={src}
+            alt={name}
+            priority
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span>{getInitial(name)}</span>
+        )}
+      </span>
+      {isEnterprise && <EnterpriseAvatarBadge size="sm" />}
+    </span>
+  );
+}
+
+function ProductSellerAside({
+  store,
+  sector,
+  isEnterprise,
+}: {
+  store: PublicProductDetail["store"];
+  sector: string | null;
+  isEnterprise: boolean;
+}) {
+  return (
+    <div className="space-y-2 lg:space-y-5">
+      <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-surface p-4 sm:p-5 shadow-xs">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <StoreAvatar
+              name={store.name}
+              src={store.avatar}
+              isEnterprise={isEnterprise}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <HubLink
+                  href={`/store/${store.handle}`}
+                  className="text-base font-bold text-ink hover:text-orange-600 transition-colors truncate"
+                >
+                  {store.name}
+                </HubLink>
+                {store.verified && (
+                  <BadgeCheckIcon size={16} className="text-sky-500 shrink-0" />
+                )}
+                {isEnterprise && <EnterpriseBadge size="sm" />}
+              </div>
+              {sector && (
+                <p className="text-xs text-gray-500 dark:text-ink/60 truncate capitalize mt-0.5">
+                  {sector}
+                </p>
+              )}
+              {store.locationLabel && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-ink/60">
+                  <MapPinIcon size={12} className="shrink-0 text-[#ff5500]" />
+                  <span>{store.locationLabel}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <HubLink
+            href={`/store/${store.handle}`}
+            className="px-3.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 hover:border-orange-500 hover:text-orange-600 text-xs font-bold text-ink transition-all shrink-0 inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>Visit Store</span>
+            <ExternalLink size={12} />
+          </HubLink>
+        </div>
+
+        <div className="mt-4 pt-3.5 border-t border-gray-100 dark:border-white/5 flex items-center justify-between gap-3 text-xs flex-wrap">
+          <div className="flex items-center gap-1.5">
+            {store.ratingAvg != null && store.ratingCount > 0 ? (
+              <>
+                <div className="flex items-center gap-1 text-ink font-bold tabular-nums">
+                  <StarIcon
+                    size={13}
+                    weight="fill"
+                    className="text-amber-400"
+                  />
+                  <span>{store.ratingAvg.toFixed(1)}</span>
+                </div>
+                <span className="text-gray-400">
+                  ({store.ratingCount}{" "}
+                  {store.ratingCount === 1 ? "review" : "reviews"})
+                </span>
+              </>
+            ) : (
+              <span className="text-gray-400">No seller reviews yet</span>
+            )}
+          </div>
+          {store.locationLabel && (
+            <span className="text-gray-400 text-[11px] truncate max-w-[200px]">
+              {store.locationLabel}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+        <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
+          <ShieldCheck size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-ink">Buyer Protection</p>
+            <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
+              Secure order processing on every purchase.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
+          <Bike size={18} className="text-[#ff5500] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-ink">BYOL Support</p>
+            <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
+              Send your own courier with secure PIN.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
+          <RotateCcw size={18} className="text-sky-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-ink">Fast Resolution</p>
+            <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
+              Free support mediation if anything is amiss.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type DetailTab = "details" | "reviews" | "vendor";
 
@@ -126,6 +282,9 @@ export function PublicProductDetailView({
   data: PublicProductDetail;
 }) {
   const router = useRouter();
+  const buyer = useBuyerStore((s) => s.buyer);
+  const vendor = useUserStore((s) => s.user);
+  const buyerOnly = Boolean(buyer) && !vendor;
   const { product, store, reviews, viewer } = data;
   const images = useMemo(
     () => resolveGalleryImages(product.mainImageUrl, product.thumbnailUrls),
@@ -137,6 +296,32 @@ export function PublicProductDetailView({
   const [lock, setLock] = useState<"auth" | "upgrade" | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [byolOpen, setByolOpen] = useState(false);
+  // Where the order is going decides who may carry it: a personal rider or
+  // an in-person pickup only inside the vendor's state.
+  const deliveryState = useCartStore((s) => s.deliveryState);
+  const cartByol = useCartStore((s) => s.byol);
+  const { check: deliveryCheck, loading: deliveryChecking } = useDeliveryCheck(
+    product.id,
+    deliveryState,
+  );
+  const changeDeliveryState = (state: string) => {
+    const cart = useCartStore.getState();
+    cart.setDeliveryState(state);
+    // A rider or pickup chosen for another state may no longer be allowed.
+    if (
+      cart.byol?.courierKind === "personal" ||
+      cart.byol?.courierKind === "self"
+    ) {
+      cart.setByol(null);
+    }
+  };
+  const pickItUpYourself = () => {
+    useCartStore.getState().setByol({
+      courierKind: "self",
+      courierName: "You",
+    });
+    setCartOpen(true);
+  };
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -266,7 +451,7 @@ export function PublicProductDetailView({
         )}
       >
         {/* ── Main Product Presentation Grid ── */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12 items-start">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-12 items-start">
           {/* ========================================================= */}
           {/* LEFT COLUMN: Gallery & Seller Authority                   */}
           {/* ========================================================= */}
@@ -387,128 +572,19 @@ export function PublicProductDetailView({
               )}
             </div>
 
-            {/* Seller Info Card */}
-            <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-surface p-4 sm:p-5 shadow-xs">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <Avatar
-                    label={getInitial(store.name)}
-                    src={store.avatar}
-                    className="h-12 w-12 rounded-2xl text-base shrink-0 ring-2 ring-surface shadow-xs"
-                    isEnterprise={isEnterprise}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <Link
-                        href={`/store/${store.handle}`}
-                        className="text-base font-bold text-ink hover:text-orange-600 transition-colors truncate"
-                      >
-                        {store.name}
-                      </Link>
-                      {store.verified && (
-                        <BadgeCheckIcon
-                          size={16}
-                          className="text-sky-500 shrink-0"
-                        />
-                      )}
-                    </div>
-                    {sector && (
-                      <p className="text-xs text-gray-500 dark:text-ink/60 truncate capitalize mt-0.5">
-                        {sector}
-                      </p>
-                    )}
-                    {store.locationLabel && (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-ink/60">
-                        <MapPinIcon
-                          size={12}
-                          className="shrink-0 text-[#ff5500]"
-                        />
-                        <span>{store.locationLabel}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <Link
-                  href={`/store/${store.handle}`}
-                  className="px-3.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 hover:border-orange-500 hover:text-orange-600 text-xs font-bold text-ink transition-all shrink-0 inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Visit Store</span>
-                  <ExternalLink size={12} />
-                </Link>
-              </div>
-
-              {/* Vendor Rating & Location / Details */}
-              <div className="mt-4 pt-3.5 border-t border-gray-100 dark:border-white/5 flex items-center justify-between gap-3 text-xs flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  {store.ratingAvg != null && store.ratingCount > 0 ? (
-                    <>
-                      <div className="flex items-center gap-1 text-ink font-bold tabular-nums">
-                        <StarIcon
-                          size={13}
-                          weight="fill"
-                          className="text-amber-400"
-                        />
-                        <span>{store.ratingAvg.toFixed(1)}</span>
-                      </div>
-                      <span className="text-gray-400">
-                        ({store.ratingCount}{" "}
-                        {store.ratingCount === 1 ? "review" : "reviews"})
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-gray-400">No seller reviews yet</span>
-                  )}
-                </div>
-                {store.locationLabel && (
-                  <span className="text-gray-400 text-[11px] truncate max-w-[200px]">
-                    {store.locationLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Platform Trust Pillars */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
-                <ShieldCheck
-                  size={18}
-                  className="text-emerald-600 shrink-0 mt-0.5"
-                />
-                <div>
-                  <p className="text-xs font-bold text-ink">Buyer Protection</p>
-                  <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
-                    Secure order processing on every purchase.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
-                <Bike size={18} className="text-[#ff5500] shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-bold text-ink">BYOL Support</p>
-                  <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
-                    Send your own courier with secure PIN.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-gray-100 dark:border-white/5 bg-gray-50/60 dark:bg-white/2 p-3.5 flex items-start gap-2.5">
-                <RotateCcw size={18} className="text-sky-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-bold text-ink">Fast Resolution</p>
-                  <p className="text-[11px] text-gray-500 dark:text-ink/60 mt-0.5 leading-snug">
-                    Free support mediation if anything is amiss.
-                  </p>
-                </div>
-              </div>
+            <div className="hidden lg:block">
+              <ProductSellerAside
+                store={store}
+                sector={sector}
+                isEnterprise={isEnterprise}
+              />
             </div>
           </div>
 
           {/* ========================================================= */}
           {/* RIGHT COLUMN: Buy Box & Product Decision Architecture     */}
           {/* ========================================================= */}
-          <div className="lg:col-span-5 min-w-0 space-y-5 lg:sticky lg:top-24">
+          <div className="lg:col-span-5 min-w-0 space-y-2 lg:space-y-5 lg:sticky lg:top-24">
             {/* Header: Title, Wishlist & Ratings */}
             <div>
               <div className="flex items-start justify-between gap-3">
@@ -631,6 +707,12 @@ export function PublicProductDetailView({
               <ProductDeliveryPickup
                 delivery={product.delivery}
                 onOpenByol={() => setByolOpen(true)}
+                deliveryState={deliveryState}
+                onDeliveryStateChange={changeDeliveryState}
+                check={deliveryCheck}
+                checking={deliveryChecking}
+                onPickup={pickItUpYourself}
+                pickupSelected={cartByol?.courierKind === "self"}
               />
             )}
 
@@ -663,31 +745,16 @@ export function PublicProductDetailView({
               )}
 
               {/* Action Buttons */}
-              <div className="flex flex-col gap-2.5">
-                {/* Primary Buy / Add to Cart */}
-                {!contactOnly && (
-                  <button
-                    type="button"
-                    onClick={askRequest}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff5500] hover:bg-orange-600 active:scale-98 text-white px-5 py-3.5 text-sm font-extrabold transition-all shadow-md cursor-pointer"
-                  >
-                    <ShoppingCart size={19} />
-                    <span>Add to Cart</span>
-                  </button>
-                )}
-
-                {/* WhatsApp Chat if Enterprise */}
-                {isEnterprise && (
-                  <button
-                    type="button"
-                    onClick={askContact}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-200 dark:border-white/10 bg-surface hover:bg-gray-50 dark:hover:bg-white/5 text-gray-700 dark:text-ink px-5 py-3 text-sm font-bold transition-all cursor-pointer"
-                  >
-                    <WhatsAppIcon size={18} className="text-emerald-500" />
-                    <span>Contact Vendor on WhatsApp</span>
-                  </button>
-                )}
-              </div>
+              {!contactOnly && (
+                <button
+                  type="button"
+                  onClick={askRequest}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff5500] hover:bg-orange-600 active:scale-98 text-white px-5 py-3.5 text-sm font-extrabold transition-all shadow-md cursor-pointer"
+                >
+                  <ShoppingCart size={19} />
+                  <span>Add to Cart</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -697,26 +764,56 @@ export function PublicProductDetailView({
         {/* ========================================================= */}
         <section
           ref={detailsRef}
-          className="mt-12 sm:mt-16 scroll-mt-24 border-t border-gray-200 dark:border-white/10 pt-8"
+          className="mt-4 pt-4 scroll-mt-24 border-t border-gray-200 dark:border-white/10 lg:mt-16 lg:pt-8"
         >
           <div className="max-w-4xl mx-auto">
-            <TabBar
-              size="lg"
-              fullWidth
-              tabs={[
-                { key: "details", label: "Product Specifications & Details" },
-                {
-                  key: "reviews",
-                  label: "Verified Customer Reviews",
-                  count: productRating.count,
-                },
-                { key: "vendor", label: "About This Merchant" },
-              ]}
-              activeTab={tab}
-              onChange={setTab}
-            />
+            <div
+              role="tablist"
+              className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1"
+            >
+              {(
+                [
+                  { key: "details", label: "Product Specifications & Details" },
+                  {
+                    key: "reviews",
+                    label: "Verified Customer Reviews",
+                    count: productRating.count,
+                  },
+                  { key: "vendor", label: "About This Merchant" },
+                ] as const
+              ).map((item, index) => {
+                const selected = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setTab(item.key)}
+                    className={cn(
+                      "shrink-0 inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                      selected
+                        ? "bg-[#ff5500] text-white shadow-sm"
+                        : "bg-surface text-gray-600 dark:text-ink/75 border border-gray-200 dark:border-white/10",
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {"count" in item && item.count !== undefined && (
+                      <span
+                        className={cn(
+                          "font-bold",
+                          selected ? "text-white/90" : "text-gray-400",
+                        )}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="py-8">
+            <div className="py-4 lg:py-8">
               {/* Tab 1: Product details & Specs */}
               {tab === "details" && (
                 <div className="space-y-6">
@@ -815,20 +912,20 @@ export function PublicProductDetailView({
               {tab === "vendor" && (
                 <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-surface p-6 space-y-4">
                   <div className="flex items-center gap-3">
-                    <Avatar
-                      label={getInitial(store.name)}
+                    <StoreAvatar
+                      name={store.name}
                       src={store.avatar}
-                      className="h-12 w-12 rounded-2xl text-base"
                       isEnterprise={isEnterprise}
                     />
                     <div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <h4 className="text-base font-bold text-ink">
                           {store.name}
                         </h4>
                         {store.verified && (
                           <BadgeCheckIcon size={16} className="text-sky-500" />
                         )}
+                        {isEnterprise && <EnterpriseBadge size="sm" />}
                       </div>
                       <p className="text-xs text-gray-500">
                         {store.locationLabel || "Verified Velte Merchant"}
@@ -842,19 +939,27 @@ export function PublicProductDetailView({
                   </p>
 
                   <div className="pt-2">
-                    <Link
+                    <HubLink
                       href={`/store/${store.handle}`}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#ff5500] text-white text-xs font-bold hover:bg-orange-600 transition-colors"
                     >
                       <span>View Full Store Catalog</span>
                       <ExternalLink size={13} />
-                    </Link>
+                    </HubLink>
                   </div>
                 </div>
               )}
             </div>
           </div>
         </section>
+
+        <div className="mt-4 lg:hidden">
+          <ProductSellerAside
+            store={store}
+            sector={sector}
+            isEnterprise={isEnterprise}
+          />
+        </div>
       </main>
 
       {/* ── Cart Drawer ── */}
@@ -880,10 +985,17 @@ export function PublicProductDetailView({
       <ByolModal
         open={byolOpen}
         onClose={() => setByolOpen(false)}
+        productId={product.id}
+        vendorId={store.vendorId}
+        deliveryState={deliveryState}
+        check={deliveryCheck}
         productTitle={product.name}
         vendorName={store.name}
-        onConfirmByol={(details) => {
-          // Open cart drawer so buyer can proceed with BYOL fulfilment
+        onConfirmByol={(courier) => {
+          // Remember the buyer's own courier on the cart, so checkout can
+          // send it and the order gets a pickup PIN. Then open the cart so
+          // they can pay.
+          useCartStore.getState().setByol(courier);
           setCartOpen(true);
         }}
       />
@@ -926,7 +1038,12 @@ export function PublicProductDetailView({
         <NavigationProgressProvider>
           <IdentitySessionSync />
           <HubNotificationsSync />
-          <div className="min-h-dvh bg-canvas overflow-x-clip">
+          <div
+            className={cn(
+              "min-h-dvh bg-canvas overflow-x-clip pb-14",
+              !buyerOnly && "md:pb-0",
+            )}
+          >
             <HubHeader />
             {body}
           </div>

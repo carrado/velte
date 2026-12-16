@@ -33,7 +33,6 @@ export const queryKeys = {
     detail: (id: string) => ["vendor-orders", "detail", id] as const,
   },
   payouts: {
-    account: ["payouts", "account"] as const,
     banks: ["payouts", "banks"] as const,
     // Keyed by the pair being looked up, so correcting a typo back to a
     // number already checked is answered from cache rather than re-asking
@@ -46,6 +45,10 @@ export const queryKeys = {
   },
   referrals: {
     mine: ["referrals", "mine"] as const,
+    buyerMine: ["referrals", "buyer", "mine"] as const,
+  },
+  casualServices: {
+    mine: ["casual-services", "mine"] as const,
   },
   // The vendor's matched Buyer Requests. Detail nests under the list key on
   // purpose: invalidating the list (after accept/decline) refreshes the
@@ -65,6 +68,14 @@ export const queryKeys = {
         ["hub", "gigs", "explore", mode, search, category] as const,
       mine: ["hub", "gigs", "mine"] as const,
     },
+  },
+  opportunities: {
+    gigs: ["opportunities", "gigs"] as const,
+    jobs: ["opportunities", "jobs"] as const,
+    openJobs: ["opportunities", "open-jobs"] as const,
+    gigDetail: (id: string) => ["opportunities", "gig", id] as const,
+    jobDetail: (id: string) => ["opportunities", "job", id] as const,
+    openJob: (id: string) => ["opportunities", "open-job", id] as const,
   },
   vendorBuyerRequests: {
     list: ["vendor-buyer-requests"] as const,

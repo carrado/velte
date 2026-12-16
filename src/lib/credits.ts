@@ -108,6 +108,10 @@ export const GUEST_CREDIT_COST: Record<CreditAction, number> = CREDIT_COST;
  *  nothing we weren't already willing to spend acquiring that second buyer. */
 export const REFERRAL_CREDITS = 5;
 
+/** Cap on referral bonuses one buyer can ever be paid — mirrored from
+ *  velte-backend `config/credits.js`. Keep in step. */
+export const REFERRAL_MAX_PER_BUYER = 10;
+
 /**
  * What a VENDOR starts with, by how much of a catalogue they have uploaded
  * (2026-08-31).

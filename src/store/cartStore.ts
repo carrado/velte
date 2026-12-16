@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { toast } from "sonner";
-import type { CartLine } from "@/types/cart";
+import type { ByolCourier, CartLine } from "@/types/cart";
 
 // One vendor per cart. Adding a listing from a different store replaces
 // the cart after the buyer confirms — mixing two sellers would break the
@@ -14,6 +14,13 @@ interface CartStore {
   vendorName: string | null;
   promoterBuyerId: string | null;
   advertId: string | null;
+  /** The buyer's own courier (BYOL), picked on the product page. Sent with
+   *  checkout so the order gets a pickup PIN. */
+  byol: ByolCourier | null;
+  /** The Nigerian state the order is going to. A personal rider or an
+   *  in-person pickup is only allowed inside the vendor's state, so the
+   *  product page and the cart both need to know it. */
+  deliveryState: string;
   items: CartLine[];
   updatedAt: number;
   drawerOpen: boolean;
@@ -29,6 +36,8 @@ interface CartStore {
     promoterBuyerId: string | null,
     advertId?: string | null,
   ) => void;
+  setByol: (byol: ByolCourier | null) => void;
+  setDeliveryState: (state: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
   clear: () => void;
@@ -48,6 +57,8 @@ export const useCartStore = create<CartStore>()(
       vendorName: null,
       promoterBuyerId: null,
       advertId: null,
+      byol: null,
+      deliveryState: "",
       items: [],
       updatedAt: 0,
       drawerOpen: false,
@@ -61,6 +72,7 @@ export const useCartStore = create<CartStore>()(
             vendorName: null,
             promoterBuyerId: null,
             advertId: null,
+            byol: null,
             updatedAt: Date.now(),
           });
         }
@@ -107,6 +119,10 @@ export const useCartStore = create<CartStore>()(
         set({ promoterBuyerId, advertId });
       },
 
+      setByol: (byol) => set({ byol }),
+
+      setDeliveryState: (deliveryState) => set({ deliveryState }),
+
       setQuantity: (productId, quantity) => {
         if (quantity < 1) {
           get().removeItem(productId);
@@ -130,6 +146,7 @@ export const useCartStore = create<CartStore>()(
                 items: [],
                 vendorId: null,
                 vendorName: null,
+                byol: null,
                 updatedAt: Date.now(),
               }
             : { items, updatedAt: Date.now() },
@@ -143,6 +160,7 @@ export const useCartStore = create<CartStore>()(
           vendorName: null,
           promoterBuyerId: null,
           advertId: null,
+          byol: null,
           updatedAt: Date.now(),
           drawerOpen: false,
         }),
@@ -160,6 +178,8 @@ export const useCartStore = create<CartStore>()(
         vendorName: state.vendorName,
         promoterBuyerId: state.promoterBuyerId,
         advertId: state.advertId,
+        byol: state.byol,
+        deliveryState: state.deliveryState,
         items: state.items,
         updatedAt: state.updatedAt,
       }),
@@ -168,6 +188,7 @@ export const useCartStore = create<CartStore>()(
           state.items = [];
           state.vendorId = null;
           state.vendorName = null;
+          state.byol = null;
           state.updatedAt = Date.now();
         }
       },

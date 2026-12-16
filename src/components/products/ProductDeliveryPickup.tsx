@@ -10,6 +10,8 @@ import {
 import { Bike, ShieldCheck, ArrowRight, Info, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DeliveryMethod } from "@/types/product";
+import type { DeliveryCheck } from "@/types/logistics";
+import { DeliveryStateSelect } from "@/components/products/DeliveryStateSelect";
 
 export interface AdminDeliveryOption {
   id: string;
@@ -114,9 +116,24 @@ function IncludedBlock({ delivery }: { delivery: DeliveryInfo }) {
 export function ProductDeliveryPickup({
   delivery,
   onOpenByol,
+  deliveryState = "",
+  onDeliveryStateChange,
+  check = null,
+  checking = false,
+  onPickup,
+  pickupSelected = false,
 }: {
   delivery?: DeliveryInfo | null;
   onOpenByol?: () => void;
+  /** The state the order is going to. */
+  deliveryState?: string;
+  onDeliveryStateChange?: (state: string) => void;
+  /** Whether a rider / in-person pickup is allowed for that state. */
+  check?: DeliveryCheck | null;
+  checking?: boolean;
+  /** Buyer chose to collect it themselves. */
+  onPickup?: () => void;
+  pickupSelected?: boolean;
 }) {
   const resolved: DeliveryInfo = {
     method: delivery?.method ?? "none",
@@ -131,7 +148,7 @@ export function ProductDeliveryPickup({
 
   return (
     <section
-      className="mt-5 rounded-2xl border border-gray-200 dark:border-white/10 bg-surface p-4 sm:p-5"
+      className="min-w-0 rounded-2xl border border-gray-200 dark:border-white/10 bg-surface p-3 sm:p-5"
       aria-labelledby="delivery-pickup-heading"
     >
       <div className="mb-3.5 flex items-center justify-between gap-2">
@@ -183,50 +200,100 @@ export function ProductDeliveryPickup({
               </div>
             </div>
           ) : (
-            /* Empty state: Platform delivery is managed dynamically from DB set by admin */
             <div className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/2 p-3.5 text-center">
               <p className="text-xs font-medium text-gray-500 dark:text-ink/60 leading-relaxed">
-                Platform delivery tiers and courier tariffs for this route are
-                managed dynamically by the system admin. No default courier is
-                currently attached.
+                No delivery courier is available for this route right now. You
+                can still arrange your own rider with BYOL below.
               </p>
             </div>
           )}
 
+          {/* Where is it going? Decides who may carry it: a rider or your own
+              pickup only inside the vendor's state; across states, a company. */}
+          <div className="min-w-0 rounded-2xl border border-gray-200 dark:border-white/10 p-3 sm:p-4">
+            <label
+              htmlFor="delivery-state"
+              className="block text-xs font-bold text-ink"
+            >
+              Which state is this going to?
+            </label>
+            <div className="mt-2">
+              <DeliveryStateSelect
+                id="delivery-state"
+                value={deliveryState}
+                onChange={(s) => onDeliveryStateChange?.(s)}
+              />
+            </div>
+            {deliveryState && checking && !check && (
+              <p className="mt-2 text-[11px] text-gray-500">Checking…</p>
+            )}
+            {deliveryState && check && !check.personalRider && (
+              <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+                <Info size={13} className="mt-px shrink-0" />
+                <span>{check.reason}</span>
+              </p>
+            )}
+            {deliveryState && check?.pickup && (
+              <button
+                type="button"
+                onClick={onPickup}
+                className={cn(
+                  "mt-3 flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors cursor-pointer",
+                  pickupSelected
+                    ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/20"
+                    : "border-gray-200 dark:border-white/10 hover:border-emerald-500",
+                )}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/40">
+                  <PackageIcon
+                    size={18}
+                    className="text-emerald-600 dark:text-emerald-400"
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">
+                    {pickupSelected
+                      ? "Picking it up yourself"
+                      : "Pick it up yourself"}
+                  </span>
+                  <span className="block text-[11px] leading-snug text-gray-500 dark:text-ink/60">
+                    Collect it from the vendor in {check.vendorState}. You get a
+                    pickup PIN after you pay.
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+
           {/* BYOL Highlight Banner & CTA Interface */}
-          <div className="rounded-2xl border border-orange-500/20 bg-gradient-to-br from-orange-50/70 via-amber-50/40 to-transparent dark:from-orange-950/20 dark:via-white/2 dark:to-transparent p-4 transition-all">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-xl bg-[#ff5500] text-white flex items-center justify-center shrink-0 shadow-xs">
+          <div className="min-w-0 rounded-2xl border border-orange-500/20 bg-gradient-to-br from-orange-50/70 via-amber-50/40 to-transparent dark:from-orange-950/20 dark:via-white/2 dark:to-transparent p-3 sm:p-4">
+            <div className="flex items-start gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#ff5500] text-white shadow-xs sm:h-9 sm:w-9">
                 <Bike size={18} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-xs sm:text-sm font-bold text-ink">
-                    Bring Your Own Logistics (BYOL)
-                  </h3>
-                </div>
-                <p className="mt-1 text-xs text-gray-600 dark:text-ink/70 leading-relaxed">
-                  Send your preferred bike rider, Uber package, or private
-                  courier. Velte generates a secret 6-digit pickup code for
-                  secure seller handover.
+                <h3 className="text-sm font-bold leading-snug text-ink">
+                  Bring Your Own Logistics (BYOL)
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-gray-600 dark:text-ink/70">
+                  Send a delivery company, or a rider you know when the order
+                  stays inside the vendor&apos;s state. Velte generates a secret
+                  6-digit pickup code for secure seller handover.
                 </p>
-
-                {/* BYOL Action CTA */}
-                <div className="mt-3 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenByol}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ff5500] hover:bg-orange-600 active:scale-95 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                  >
-                    <span>Arrange Courier (BYOL)</span>
-                    <ArrowRight size={13} />
-                  </button>
-                  <span className="text-[11px] text-gray-500 dark:text-ink/50 font-medium">
-                    No extra platform fee
-                  </span>
-                </div>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onOpenByol}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#ff5500] px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-orange-600 active:scale-95 cursor-pointer sm:w-auto sm:py-1.5"
+            >
+              <span>Arrange Courier (BYOL)</span>
+              <ArrowRight size={13} />
+            </button>
+            <p className="mt-2 text-[11px] font-medium text-gray-500 dark:text-ink/50">
+              No extra platform fee
+            </p>
           </div>
         </div>
       )}

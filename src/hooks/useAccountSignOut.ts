@@ -81,7 +81,7 @@ export function useAccountSignOut(): {
     //
     // /welcome inside the installed app, / (homepage) in a browser:
     // Logging out lands on the homepage.
-    window.location.replace(isStandalone ? "/welcome" : "/");
+    window.location.replace(isStandalone ? "/auth/login" : "/");
   };
 
   return { signOut, busy };

@@ -8,8 +8,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { categoriesApi } from "@/services/products";
 import { HubHeader } from "@/components/hub/HubHeader";
 import Sidebar from "@/components/Sidebar";
-import BottomNav from "@/components/BottomNav";
 import { NavigationProgressProvider } from "@/components/hub/HubNavigationProgressContext";
+import { NavigationProgressProvider as ChatNavigationProgressProvider } from "@/components/chat/ChatNavigationProgressContext";
 import { CreditsModalProvider } from "@/components/credits/CreditsModal";
 import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
 import { HubNotificationsSync } from "@/components/hub/HubNotificationsSync";
@@ -35,11 +35,15 @@ const PATH_TITLES: Record<string, string> = {
   wallet: "Wallet",
   reports: "Reports",
   orders: "Orders",
+  opportunities: "Gigs & Jobs",
+  "gigs-jobs": "Gigs & Jobs",
   hub: "Vendor Hub",
   "buyer-requests": "Buyer Requests",
   store: "My Store",
   referrals: "Referrals",
   notifications: "Notifications",
+  requests: "My Requests",
+  "shopping-plan": "Shopping Plans",
 };
 
 function getTitle(pathname: string): string {
@@ -129,37 +133,39 @@ export default function DashboardRootLayout({
   return (
     <CreditsModalProvider>
       <NavigationProgressProvider>
-        <IdentitySessionSync />
-        <HubNotificationsSync />
-        {meStatus !== "ready" && <AppInitOverlay status={meStatus} />}
-        <div className="flex flex-col h-screen bg-canvas overflow-hidden">
-          <HubHeader />
+        {/* The buyer-side pages a vendor can open too (Your requests,
+            Shopping plans) navigate through the chat tree's instance. */}
+        <ChatNavigationProgressProvider>
+          <IdentitySessionSync />
+          <HubNotificationsSync />
+          {meStatus !== "ready" && <AppInitOverlay status={meStatus} />}
+          <div className="flex flex-col h-screen bg-canvas overflow-hidden">
+            <HubHeader />
 
-          <div className="flex flex-1 min-h-0 overflow-hidden">
-            <Sidebar />
+            <div className="flex flex-1 min-h-0 overflow-hidden">
+              <Sidebar />
 
-            <main
-              ref={mainRef}
-              className="flex-1 overflow-y-auto pb-16 sm:pb-0 min-w-0"
-            >
-              <div className="p-4 sm:p-6 space-y-6 text-dash-body antialiased">
-                {title && (
-                  <div className="flex lg:hidden items-center justify-between pb-1">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink truncate">
-                      {title}
-                    </h1>
-                  </div>
-                )}
-                <PushNotificationManager />
-                <TooltipProvider>{children}</TooltipProvider>
-              </div>
-            </main>
-
-            <BottomNav />
+              <main
+                ref={mainRef}
+                className="flex-1 overflow-y-auto pb-14 sm:pb-0 min-w-0"
+              >
+                <div className="p-4 sm:p-6 space-y-6 text-dash-body antialiased">
+                  {title && (
+                    <div className="flex lg:hidden items-center justify-between pb-1">
+                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink truncate">
+                        {title}
+                      </h1>
+                    </div>
+                  )}
+                  <PushNotificationManager />
+                  <TooltipProvider>{children}</TooltipProvider>
+                </div>
+              </main>
+            </div>
           </div>
-        </div>
-        <OnboardingTour />
-        {meStatus === "ready" && <PayoutSetupModal />}
+          <OnboardingTour />
+          {meStatus === "ready" && <PayoutSetupModal />}
+        </ChatNavigationProgressProvider>
       </NavigationProgressProvider>
     </CreditsModalProvider>
   );

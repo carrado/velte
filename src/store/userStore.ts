@@ -41,7 +41,18 @@ export const useUserStore = create<UserStore>()((set) => ({
   user: null,
   vendorStore: null,
   setUser: (user) => {
-    set({ user });
+    // Several sign-in and profile responses do not carry `payout`. Dropping a
+    // known value because of that would make a saved account look missing, so
+    // keep the one already held for the same person.
+    set((state) => ({
+      user:
+        user &&
+        user.payout === undefined &&
+        state.user?.id === user.id &&
+        state.user.payout !== undefined
+          ? { ...user, payout: state.user.payout }
+          : user,
+    }));
     // Same reason as buyerStore.ts's setBuyer: a browser known to belong to a
     // signed-in vendor must not keep an untouched guest allowance to cash in
     // by logging out. See guestCredits.ts's exhaustGuestCredits.

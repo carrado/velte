@@ -13,6 +13,11 @@ import ReferralCapture from "@/components/ReferralCapture";
 import MetaPixel from "@/components/MetaPixel";
 import BlockedAccountModal from "@/components/BlockedAccountModal";
 import { CartDrawerHost } from "@/components/cart/CartDrawer";
+import BottomNav from "@/components/BottomNav";
+import { NavigationProgressProvider as ChatNavigationProgressProvider } from "@/components/chat/ChatNavigationProgressContext";
+import { NavigationProgressProvider as HubNavigationProgressProvider } from "@/components/hub/HubNavigationProgressContext";
+import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
+import { CreditsModalProvider } from "@/components/credits/CreditsModal";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { THEME_PRE_PAINT_SCRIPT } from "@/lib/theme";
 
@@ -239,7 +244,7 @@ if (standalone) {
   for (var i = 0; i < blocked.length && !hit; i++) {
     if (p === blocked[i] || p.indexOf(blocked[i] + "/") === 0) hit = true;
   }
-  if (hit) location.replace("/welcome");
+  if (hit) location.replace("/auth/login");
 }
 }catch(e){}`;
 
@@ -303,7 +308,22 @@ export default function RootLayout({
             <ReferralCapture />
             <BlockedAccountModal />
             <CartDrawerHost />
-            {children}
+            {/* Hydrates buyer/vendor stores so the global mobile tab bar can
+                decide what to show on pages that don't mount their own sync. */}
+            <IdentitySessionSync />
+            <CreditsModalProvider>
+              {/* BottomNav lives beside the page, not inside a shell, so the
+                  prefetch providers have to wrap it too. A shell still mounts
+                  its own instance for the links inside it; this one is what
+                  the bar's clicks run through. */}
+              <HubNavigationProgressProvider>
+                <ChatNavigationProgressProvider>
+                  {children}
+                  {/* Signed-in tab bar — every app page except marketing/auth/legal. */}
+                  <BottomNav />
+                </ChatNavigationProgressProvider>
+              </HubNavigationProgressProvider>
+            </CreditsModalProvider>
             <Toaster
               position="top-right"
               richColors

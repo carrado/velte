@@ -5,6 +5,7 @@
 
 import { useUserStore } from "@/store/userStore";
 import { useBlockedStore } from "@/store/blockedStore";
+import { goToServiceUnavailable } from "@/lib/serviceUnavailable";
 
 export class ApiError extends Error {
   status: number;
@@ -35,6 +36,8 @@ function handleUnauthenticated() {
       "/reports",
       "/referrals",
       "/buyer-requests",
+      "/opportunities",
+      "/gigs-jobs",
     ];
     const isVendorDashboard =
       vendorDashboardRoutes.some(
@@ -106,6 +109,11 @@ async function request<T = unknown>(
 
   if (!res.ok) {
     if (res.status === 401) handleUnauthenticated();
+    // The session API itself is down (backend/database unreachable): nothing
+    // behind it can work, so go to the error page rather than fail piecemeal.
+    if (res.status === 503 && path.startsWith("/api/auth/session")) {
+      goToServiceUnavailable();
+    }
     const fallback =
       res.status >= 500
         ? "We're having trouble reaching the server. Please try again in a moment."

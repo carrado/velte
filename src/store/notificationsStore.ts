@@ -19,7 +19,11 @@ export const useNotificationsStore = create<NotificationsState>()((set) => ({
     set((state) => {
       const byId = new Map(state.notifications.map((n) => [n.id, n]));
       for (const n of incoming) {
-        if (!byId.has(n.id)) byId.set(n.id, n);
+        const prev = byId.get(n.id);
+        // Replace fields on a notification already in the bell. The first
+        // copy used to win forever, so a corrected link never reached a
+        // session that had already shown the old one.
+        byId.set(n.id, prev ? { ...prev, ...n } : n);
       }
       return { notifications: Array.from(byId.values()) };
     }),

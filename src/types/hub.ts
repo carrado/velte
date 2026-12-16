@@ -1,3 +1,4 @@
+import type { GigProofAsks, GigProposalAsks } from "./opportunity";
 import type { VendorPreviewItem } from "./store";
 
 // Vendors Hub (Phase 4) — frontend shapes for GET /api/hub/feed and the
@@ -554,6 +555,8 @@ export interface HubGigItem {
   }>;
   deadline?: string | null;
   requiredSkills: string[];
+  proposalAsks?: GigProposalAsks;
+  proofAsks?: GigProofAsks | null;
   status: "open" | "assigned" | "submitted" | "completed" | "cancelled";
   applicantCount: number;
   createdAt: string;
@@ -585,12 +588,17 @@ export interface HubBuyerGigItem {
   payoutStatus: "unpaid" | "released";
   pitch: string;
   proposedDuration: string;
+  proofAsks?: GigProofAsks | null;
   submissionProof?: {
     notes: string;
     photos: string[];
     links: string[];
     submittedAt: string | null;
   };
+  proofRejection?: {
+    reason: string;
+    rejectedAt?: string | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
   vendor: {

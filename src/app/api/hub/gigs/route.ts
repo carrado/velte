@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       body,
       cookie: actor.cookie,
     });
-    return NextResponse.json(data);
+    return NextResponse.json({ success: true, data });
   } catch (err) {
     return fail(err, "Couldn't create gig.");
   }

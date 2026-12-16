@@ -129,6 +129,12 @@ export async function GET(req: Request) {
     );
   } catch (err) {
     if (strictVendor) {
+      // The backend itself failing (down, or its database unreachable) is a
+      // 503 here too, so the client can tell "can't check the session" apart
+      // from a real refusal and show the error page.
+      if (!(err instanceof BackendError) || err.status >= 500) {
+        return jsonError(503, "Couldn't check the session right now.");
+      }
       return fail(err, "Failed to load profile.");
     }
 

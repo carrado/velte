@@ -1,5 +1,6 @@
 import { backendData } from "./backend";
 import type {
+  ByolCourier,
   CartAddOutcome,
   CartCheckoutResult,
   CartOrder,
@@ -9,10 +10,21 @@ import type {
 
 interface QuotePayload {
   items: { productId: string; quantity: number }[];
+  /** Only a Velte delivery company changes the price, so only that is sent. */
+  byol?: ByolCourier | null;
+  fulfillment?: {
+    state?: string | null;
+    coords?: { lat: number; lng: number } | null;
+  };
 }
 
 interface CheckoutPayload extends QuotePayload {
-  fulfillment: OrderFulfillment;
+  /** `coords` is set by the BFF alone (geocoded from the address), never by the browser. */
+  fulfillment: OrderFulfillment & {
+    coords?: { lat: number; lng: number } | null;
+  };
+  byol?: ByolCourier | null;
+  expectedDeliveryFeeKobo?: number;
 }
 
 export async function validateCartAdd(
@@ -137,6 +149,18 @@ export async function deliverVendorOrder(
   const { order } = await backendData<{ order: CartOrder }>(
     `/vendor/orders/${id}/deliver`,
     { method: "POST", cookie },
+  );
+  return order;
+}
+
+export async function handoverVendorOrder(
+  id: string,
+  cookie: string,
+  pin: string,
+): Promise<CartOrder> {
+  const { order } = await backendData<{ order: CartOrder }>(
+    `/vendor/orders/${id}/handover`,
+    { method: "POST", cookie, body: { pin } },
   );
   return order;
 }

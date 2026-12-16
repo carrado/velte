@@ -18,6 +18,12 @@ const alwaysPublicRoutes = [
   "/payment/callback",
   "/cart/callback",
   "/s", // branded short-link redirector (see src/app/s/[code]/route.ts)
+  // Where the client sends everyone when the session API answers 503 (see
+  // lib/serviceUnavailable.ts). It must open for signed-in and signed-out
+  // visitors alike and must never redirect — the login wall would bounce a
+  // visitor to /auth/login, whose own session check would send them straight
+  // back here.
+  "/service-unavailable",
   // The "Chat on WhatsApp" redirect (src/app/api/chat/route.ts) — same
   // shape as /s above (a real link meant for direct navigation, not a JS
   // fetch call), but under /api, so without this it also falls through to
@@ -25,6 +31,27 @@ const alwaysPublicRoutes = [
   // sends every anonymous buyer to /auth/login instead of WhatsApp. Must
   // work for a buyer with NO session at all, same as search itself.
   "/api/chat",
+  // BYOL onboarding for a logistics company with NO Velte account: it opens
+  // the link in an invitation email. The page authenticates by an unguessable
+  // token in the URL, not a session, and a login wall would strand it on
+  // /auth/login. The API prefix carries the token lookup and the application
+  // submission; every route under it that needs a session (naming a rider,
+  // inviting a company) checks it itself and answers 401.
+  "/logistics/join",
+  "/api/logistics-providers",
+  // The logistics firm's own screens (Phase 0B). A firm is a third account
+  // type on its own cookie (logistics_auth_token), so it has neither a vendor
+  // nor a buyer session and the login wall below would send it to
+  // /auth/login. `setup` authenticates by the one-time token in its URL,
+  // `login` by the form, and the portal pages (dashboard, jobs, coverage,
+  // payout) check the firm session themselves (GET /api/logistics-auth/me, in
+  // LogisticsShell) and send a missing one to /logistics/login.
+  "/logistics/login",
+  "/logistics/setup",
+  "/logistics/dashboard",
+  "/logistics/jobs",
+  "/logistics/coverage",
+  "/logistics/payout",
 ];
 
 // Genuinely public PAGES that stay viewable even by a logged-in user — each
@@ -80,6 +107,30 @@ const publicRegardlessOfAuth = [
   // (requireBuyerAuth in the BFF layer) — this middleware never needs to
   // know about it.
 ];
+
+// Pages a signed-out visitor may still open. Everything else in the app
+// (Hub, chat, store, marketplace, dashboard) goes to /auth/login.
+const loggedOutAllowedRoutes = [
+  "/about",
+  "/auth",
+  "/blog",
+  "/careers",
+  "/contact",
+  "/faq",
+  "/welcome",
+  "/how-it-works",
+  "/join",
+  "/privacy",
+  "/terms",
+  "/pricing",
+];
+
+function isLoggedOutAllowed(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return loggedOutAllowedRoutes.some((route) =>
+    matchesRoutePrefix(pathname, route),
+  );
+}
 
 // Marketing/onboarding pages — meant for a prospective or logged-out
 // visitor. A genuinely logged-in user landing here (via back-navigation, a
@@ -255,12 +306,27 @@ export async function proxy(request: NextRequest) {
   const pass = (response: NextResponse) => clearSessionCookies(response, dead);
 
   // A cookie was presented and none of it still verifies. That is a logged-in
-  // session that has expired (or been tampered with). Drop it and leave the
-  // app: every later click otherwise renders the page as if the session were
-  // still there, because /chat, /hub and the other public screens never
-  // looked at the cookie. "/" itself is the destination, so it stays.
-  if (dead.length > 0 && !userId && !buyerId && pathname !== "/") {
-    return pass(NextResponse.redirect(new URL("/", request.url)));
+  // session that has expired (or been tampered with). Drop it and send the
+  // person to sign in, unless they are already on a page that stays open
+  // without an account.
+  if (dead.length > 0 && !userId && !buyerId && !isLoggedOutAllowed(pathname)) {
+    const loginUrl = new URL("/auth/login", request.url);
+    loginUrl.searchParams.set(
+      "redirect",
+      pathname + (request.nextUrl.search || ""),
+    );
+    return pass(NextResponse.redirect(loginUrl));
+  }
+
+  // No session at all. The marketing site stays reachable. Any app screen
+  // (Hub, chat, a store, the marketplace, the dashboard) requires a sign-in.
+  if (!userId && !buyerId && !isLoggedOutAllowed(pathname)) {
+    const loginUrl = new URL("/auth/login", request.url);
+    const next = pathname + (request.nextUrl.search || "");
+    if (next !== "/auth/login") {
+      loginUrl.searchParams.set("redirect", next);
+    }
+    return pass(NextResponse.redirect(loginUrl));
   }
 
   // Single product URLs (canonical /{slug} or direct /p/{slug|id}).
@@ -335,11 +401,14 @@ export async function proxy(request: NextRequest) {
   // HTML ships, straight to /welcome instead of the marketing homepage.
   if (pathname === "/") {
     if (!userId) {
-      if (request.nextUrl.searchParams.get("source") === "pwa") {
-        return pass(NextResponse.redirect(new URL("/welcome", request.url)));
-      }
+      // A signed-in buyer's home is the Hub — checked before the PWA branch
+      // so an app installed with the old `/?source=pwa` start_url still
+      // opens on it instead of bouncing through the login page.
       if (buyerId) {
-        return pass(NextResponse.redirect(new URL("/chat", request.url)));
+        return pass(NextResponse.redirect(new URL("/hub", request.url)));
+      }
+      if (request.nextUrl.searchParams.get("source") === "pwa") {
+        return pass(NextResponse.redirect(new URL("/auth/login", request.url)));
       }
       return pass(NextResponse.next());
     }
@@ -362,6 +431,8 @@ export async function proxy(request: NextRequest) {
   const dashboardRoutes = [
     "/products",
     "/wallet",
+    "/opportunities",
+    "/gigs-jobs",
     "/orders",
     "/settings",
     "/reports",
@@ -374,6 +445,28 @@ export async function proxy(request: NextRequest) {
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
 
+  // These three URLs are shared: a vendor session gets the dashboard page, a
+  // buyer-only session gets the buyer's own page at the same address (the
+  // route group's layout and each page pick by cookie). Exact paths only — a
+  // buyer has no sub-pages under them.
+  const buyerSharedRoutes = [
+    "/orders",
+    "/referrals",
+    "/notifications",
+    "/opportunities",
+    "/gigs-jobs",
+  ];
+  const buyerJobPage =
+    pathname.startsWith("/gigs-jobs/jobs/") &&
+    pathname.length > "/gigs-jobs/jobs/".length;
+  if (
+    !userId &&
+    buyerId &&
+    (buyerSharedRoutes.includes(pathname) || buyerJobPage)
+  ) {
+    return pass(NextResponse.next());
+  }
+
   if (isDashboardRoute) {
     if (!token) {
       const loginUrl = new URL("/auth/login", request.url);
@@ -381,7 +474,7 @@ export async function proxy(request: NextRequest) {
       return pass(NextResponse.redirect(loginUrl));
     }
     if (!userId) {
-      const dest = buyerId ? "/chat" : "/";
+      const dest = buyerId ? "/hub" : "/";
       return pass(NextResponse.redirect(new URL(dest, request.url)));
     }
     const response = NextResponse.next();

@@ -84,8 +84,6 @@ import type {
 } from "@/types/hub";
 import TabBar from "@/components/TabBar";
 import { HubLockedModal } from "./HubLockedModal";
-import { BuyerGigsModal } from "./BuyerGigsModal";
-import { StoreVisitCheckModal } from "@/components/hub/StoreVisitCheckModal";
 import {
   PosterPreviewLightbox,
   ProtectedPosterPreview,
@@ -467,7 +465,7 @@ function FeaturedVendorsPanel({
   onUpgrade: () => void;
 }) {
   return (
-    <section className="bg-surface border border-gray-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+    <section className="bg-surface border border-gray-200 dark:border-white/10 rounded-none lg:rounded-2xl p-4 shadow-xs">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-white/5">
         <div>
           <h3 className="text-sm font-bold text-ink">Featured Vendors</h3>
@@ -613,6 +611,19 @@ function FeaturedVendorsPanel({
           />
         </div>
       )}
+      {/* Mobile "View All" button at bottom */}
+      {vendors.length > vendorCap && (
+        <div className="mt-3 lg:hidden">
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-sm font-semibold text-orange-600 transition-colors cursor-pointer"
+          >
+            <span>View All</span>
+            <ChevronRightIcon size={16} />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -649,7 +660,6 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
   const [contact, setContact] = useState<ContactTarget | null>(null);
   const [lock, setLock] = useState<
     | "contact"
-    | "visit"
     | "community"
     | "place"
     | "boost"
@@ -676,26 +686,13 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
     home.broadcastPrefs ?? { promoEnabled: false, promoSectors: [] },
   );
   const [myAdvertsOpen, setMyAdvertsOpen] = useState(false);
-  const [gigsModalOpen, setGigsModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [postBody, setPostBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState("");
   const [reviewing, setReviewing] = useState(false);
-  const [visitOpen, setVisitOpen] = useState(false);
-  const [visitSaved, setVisitSaved] = useState(false);
-  const [visitAuditTarget, setVisitAuditTarget] =
-    useState<ContactTarget | null>(null);
-  const [visit, setVisit] = useState({
-    visited: false,
-    stockSeen: false,
-    addressMatched: false,
-    note: "",
-  });
-  const [savingVisit, setSavingVisit] = useState(false);
   const [reviewWait, setReviewWait] = useState(false);
-  const visitIntent = useRef(false);
 
   const knownListingIds = useMemo(
     () => displayedTimeline.map((item) => item.id),
@@ -786,12 +783,9 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
   };
 
   useEffect(() => {
-    setVisitSaved(false);
     setReviewRating(5);
     setReviewText("");
-    setVisitOpen(visitIntent.current && home.premium);
-    visitIntent.current = false;
-  }, [contact?.vendorId, home.premium]);
+  }, [contact?.vendorId]);
 
   const sectorGroups = useMemo(() => {
     const vendorCounts = new Map<string, number>();
@@ -914,14 +908,6 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
     setContact(target);
   };
 
-  const openVisit = (target: ContactTarget) => {
-    if (!home.premium) {
-      setLock("visit");
-      return;
-    }
-    setVisitAuditTarget(target);
-  };
-
   const openReview = (target: ContactTarget) => {
     if (!target.reviewableOrderId) {
       setReviewWait(true);
@@ -1028,7 +1014,12 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
   };
 
   const showMobileVendors = mobilePane === "vendors";
-  const vendorCap = home.premium ? 6 : (home.hubPreview?.vendorCap ?? 6);
+  // Mobile shows up to 20 vendors, desktop shows 6
+  const vendorCap = showMobileVendors
+    ? 20
+    : home.premium
+      ? 6
+      : (home.hubPreview?.vendorCap ?? 6);
   const vendorsCapped =
     !home.premium && Boolean(home.hubPreview?.vendorsCapped);
 
@@ -1061,9 +1052,9 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
       />
 
       <div className="w-full max-w-[1280px] mx-auto px-0 sm:px-6 py-0 sm:py-5">
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_330px]">
+        <div className="grid grid-cols-1 items-start gap-1 lg:gap-5 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_330px]">
           {/* ── LEFT COLUMN: Your Tools (Fixed / Sticky sidebar) ── */}
-          <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
             <BuyerTools
               home={home}
               prefs={prefs}
@@ -1073,15 +1064,14 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
               onLock={(kind) => setLock(kind)}
               onOpenChooseSectors={() => setChooseSectorsOpen(true)}
               onOpenMyAdverts={() => navigate("/hub/sponsored-adverts")}
-              onOpenGigs={() => navigate("/hub/gigs")}
             />
             <HubSidebarFooter />
           </aside>
 
           {/* ── MIDDLE COLUMN: Social Timeline Feed ── */}
-          <main className="min-w-0 space-y-4">
+          <main className="min-w-0">
             {/* Mobile Listings / Featured Vendors — ThemeToggle / TabBar shell */}
-            <div className="lg:hidden px-4">
+            <div className="lg:hidden sticky top-0 z-20 bg-surface border-b border-gray-100 px-5 pb-3 pt-3 -mx-5 mb-5">
               <TabBar
                 fullWidth
                 tabs={[
@@ -1093,193 +1083,201 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
               />
             </div>
 
-            <div id="hub-vendors" className="scroll-mt-4">
-              <CardCarousel
-                items={[
-                  {
-                    key: "all",
-                    label: "All sectors",
-                    icon: StoreIcon,
-                    active: sector === null,
-                    onClick: () => {
-                      setSector(null);
-                      setMobilePane("listings");
-                    },
-                  },
-                  ...sectorGroups.map((row) => ({
-                    key: row.id,
-                    label: row.label,
-                    icon: sectorIcon(row.id),
-                    active: sector === row.id,
-                    onClick: () => {
-                      setSector(row.id);
-                      setMobilePane("listings");
-                    },
-                  })),
-                ]}
-                getKey={(item) => item.key}
-                slideClassName="w-auto"
-                renderItem={(item) => (
-                  <SectorChip
-                    active={item.active}
-                    icon={item.icon}
-                    label={item.label}
-                    onClick={item.onClick}
-                  />
+            <div className="space-y-4">
+              <div
+                id="hub-vendors"
+                className={cn(
+                  "scroll-mt-4",
+                  "lg:block",
+                  showMobileVendors && "hidden",
                 )}
-              />
-            </div>
-
-            <div className={cn("lg:hidden", !showMobileVendors && "hidden")}>
-              <FeaturedVendorsPanel {...featuredPanelProps} />
-            </div>
-
-            <div
-              id="hub-feed"
-              className={cn(
-                "space-y-4 scroll-mt-20",
-                showMobileVendors && "hidden lg:block",
-              )}
-            >
-              <NewPostsIndicator
-                count={pendingUpdates.length}
-                onClick={handleApplyUpdates}
-                label={
-                  pendingUpdates.length === 1
-                    ? "1 new product"
-                    : `${pendingUpdates.length} new products`
-                }
-              />
-
-              {boostedListings.length === 0 && feed.length === 0 ? (
-                <div className="bg-surface border-y sm:border border-x-0 sm:border-x border-gray-200 dark:border-white/10 rounded-none sm:rounded-2xl p-6 sm:p-10 text-center shadow-xs">
-                  <p className="font-semibold text-ink">
-                    {sector
-                      ? `No listings in ${sectorLabel(sector)} yet`
-                      : "Nothing in this view yet"}
-                  </p>
-                  <p className="text-sm text-gray-500 dark:text-ink/60 mt-1">
-                    {sector ? (
-                      <>
-                        No products or adverts have been published in this
-                        sector yet.
-                        <button
-                          type="button"
-                          onClick={() => setSector(null)}
-                          className="block mx-auto mt-3 text-xs font-semibold text-orange-600 hover:underline"
-                        >
-                          View all sectors
-                        </button>
-                      </>
-                    ) : (
-                      "Listings and labelled promotions show up as vendors publish them."
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Boosted Product Listings Carousel */}
-                  {boostedListings.length > 0 && (
-                    <BoostedListingsCarousel
-                      items={boostedListings}
-                      now={now}
-                      onOpenListing={(item) => {
-                        if (item.listing?.slug) {
-                          navigate(`/${item.listing.slug}`);
-                        } else {
-                          openContact(contactFromItem(item));
-                        }
-                      }}
+              >
+                <CardCarousel
+                  items={[
+                    {
+                      key: "all",
+                      label: "All sectors",
+                      icon: StoreIcon,
+                      active: sector === null,
+                      onClick: () => {
+                        setSector(null);
+                        setMobilePane("listings");
+                      },
+                    },
+                    ...sectorGroups.map((row) => ({
+                      key: row.id,
+                      label: row.label,
+                      icon: sectorIcon(row.id),
+                      active: sector === row.id,
+                      onClick: () => {
+                        setSector(row.id);
+                        setMobilePane("listings");
+                      },
+                    })),
+                  ]}
+                  getKey={(item) => item.key}
+                  slideClassName="w-auto"
+                  renderItem={(item) => (
+                    <SectorChip
+                      active={item.active}
+                      icon={item.icon}
+                      label={item.label}
+                      onClick={item.onClick}
                     />
                   )}
+                />
+              </div>
 
-                  {/* Listings Feed Stream */}
-                  {visibleFeed.map((item, index) => {
-                    const cardKey = `${item.id}-${index}`;
-                    const fadeLast =
-                      !home.premium &&
-                      Boolean(home.hubPreview?.listingsCapped) &&
-                      index === visibleFeed.length - 1;
-                    const card = (
-                      <FeedCard
-                        item={item}
-                        now={now}
-                        premium={home.premium}
-                        favourite={favourites.has(item.vendorId)}
-                        featuredVendors={home.featured}
-                        onContact={() => openContact(contactFromItem(item))}
-                        onVisit={() => openVisit(contactFromItem(item))}
-                        onReview={() => openReview(contactFromItem(item))}
-                        onFavourite={() => toggleFavourite(item.vendorId)}
-                        onBoost={
-                          item.advertId
-                            ? () => boostAdvert(item.advertId as string)
-                            : undefined
-                        }
-                        onOpenAdvertImage={setAdvertLightboxSrc}
-                      />
-                    );
-                    if (!fadeLast) {
-                      return <div key={cardKey}>{card}</div>;
-                    }
-                    return (
-                      <div
-                        key={cardKey}
-                        className="relative overflow-hidden rounded-2xl"
-                      >
-                        <div
-                          aria-hidden
-                          className="pointer-events-none select-none blur-[2px] opacity-50 saturate-50 [mask-image:linear-gradient(to_bottom,black_0%,black_35%,transparent_100%)]"
-                        >
-                          {card}
-                        </div>
-                        <div className="absolute inset-0 flex flex-col items-center justify-end pb-6 pt-16 bg-gradient-to-t from-canvas via-canvas/90 to-transparent">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="/hub/premium-listings.jpg"
-                            alt=""
-                            className="h-14 w-14 rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
-                          />
-                          <p className="mt-3 text-sm font-bold text-ink text-center px-4">
-                            More products waiting
-                          </p>
-                          <p className="mt-1 text-xs text-gray-600 text-center px-6 max-w-sm leading-relaxed">
-                            Upgrade to Premium to browse every listing vendors
-                            put on Hub.
-                          </p>
+              <div className={cn("lg:hidden", !showMobileVendors && "hidden")}>
+                <FeaturedVendorsPanel {...featuredPanelProps} />
+              </div>
+
+              <div
+                id="hub-feed"
+                className={cn(
+                  "space-y-4 scroll-mt-20",
+                  showMobileVendors && "hidden lg:block",
+                )}
+              >
+                <NewPostsIndicator
+                  count={pendingUpdates.length}
+                  onClick={handleApplyUpdates}
+                  label={
+                    pendingUpdates.length === 1
+                      ? "1 new product"
+                      : `${pendingUpdates.length} new products`
+                  }
+                />
+
+                {boostedListings.length === 0 && feed.length === 0 ? (
+                  <div className="bg-surface border-y sm:border border-x-0 sm:border-x border-gray-200 dark:border-white/10 rounded-none sm:rounded-2xl p-6 sm:p-10 text-center shadow-xs">
+                    <p className="font-semibold text-ink">
+                      {sector
+                        ? `No listings in ${sectorLabel(sector)} yet`
+                        : "Nothing in this view yet"}
+                    </p>
+                    <p className="text-sm text-gray-500 dark:text-ink/60 mt-1">
+                      {sector ? (
+                        <>
+                          No products or adverts have been published in this
+                          sector yet.
                           <button
                             type="button"
-                            onClick={() => navigate("/pricing?for=buyers")}
-                            className="mt-3 inline-flex items-center justify-center rounded-lg bg-orange-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-600 transition-colors shadow-sm"
+                            onClick={() => setSector(null)}
+                            className="block mx-auto mt-3 text-xs font-semibold text-orange-600 hover:underline"
                           >
-                            Upgrade to Premium
+                            View all sectors
                           </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                        </>
+                      ) : (
+                        "Listings and labelled promotions show up as vendors publish them."
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Boosted Product Listings Carousel */}
+                    {boostedListings.length > 0 && (
+                      <BoostedListingsCarousel
+                        items={boostedListings}
+                        now={now}
+                        onOpenListing={(item) => {
+                          if (item.listing?.slug) {
+                            navigate(`/${item.listing.slug}`);
+                          } else {
+                            openContact(contactFromItem(item));
+                          }
+                        }}
+                      />
+                    )}
 
-                  {/* Auto pagination sentinel */}
-                  {hasMore && (
-                    <div
-                      ref={buyerSentinelRef}
-                      className="py-6 flex items-center justify-center text-xs text-gray-500 gap-2"
-                    >
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
-                      <span>Loading more listings…</span>
-                    </div>
-                  )}
-                </div>
-              )}
+                    {/* Listings Feed Stream */}
+                    {visibleFeed.map((item, index) => {
+                      const cardKey = `${item.id}-${index}`;
+                      const fadeLast =
+                        !home.premium &&
+                        Boolean(home.hubPreview?.listingsCapped) &&
+                        index === visibleFeed.length - 1;
+                      const card = (
+                        <FeedCard
+                          item={item}
+                          now={now}
+                          premium={home.premium}
+                          favourite={favourites.has(item.vendorId)}
+                          featuredVendors={home.featured}
+                          onContact={() => openContact(contactFromItem(item))}
+                          onReview={() => openReview(contactFromItem(item))}
+                          onFavourite={() => toggleFavourite(item.vendorId)}
+                          onBoost={
+                            item.advertId
+                              ? () => boostAdvert(item.advertId as string)
+                              : undefined
+                          }
+                          onOpenAdvertImage={setAdvertLightboxSrc}
+                        />
+                      );
+                      if (!fadeLast) {
+                        return <div key={cardKey}>{card}</div>;
+                      }
+                      return (
+                        <div
+                          key={cardKey}
+                          className="relative overflow-hidden rounded-2xl"
+                        >
+                          <div
+                            aria-hidden
+                            className="pointer-events-none select-none blur-[2px] opacity-50 saturate-50 [mask-image:linear-gradient(to_bottom,black_0%,black_35%,transparent_100%)]"
+                          >
+                            {card}
+                          </div>
+                          <div className="absolute inset-0 flex flex-col items-center justify-end pb-6 pt-16 bg-gradient-to-t from-canvas via-canvas/90 to-transparent">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/hub/premium-listings.jpg"
+                              alt=""
+                              className="h-14 w-14 rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
+                            />
+                            <p className="mt-3 text-sm font-bold text-ink text-center px-4">
+                              More products waiting
+                            </p>
+                            <p className="mt-1 text-xs text-gray-600 text-center px-6 max-w-sm leading-relaxed">
+                              Upgrade to Premium to browse every listing vendors
+                              put on Hub.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => navigate("/pricing?for=buyers")}
+                              className="mt-3 inline-flex items-center justify-center rounded-lg bg-orange-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-600 transition-colors shadow-sm"
+                            >
+                              Upgrade to Premium
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Auto pagination sentinel */}
+                    {hasMore && (
+                      <div
+                        ref={buyerSentinelRef}
+                        className="py-6 flex items-center justify-center text-xs text-gray-500 gap-2"
+                      >
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+                        <span>Loading more listings…</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </main>
 
           {/* ── RIGHT COLUMN: Featured Vendors / Sidebar ── */}
           <aside
             className={cn(
-              "space-y-4 lg:col-span-2 xl:col-span-1",
+              "hidden lg:block space-y-4 lg:col-span-2 xl:col-span-1",
               home.premium
-                ? "xl:sticky xl:top-20 xl:self-start"
+                ? "xl:sticky xl:top-4 xl:self-start"
                 : "xl:self-stretch",
             )}
           >
@@ -1287,7 +1285,7 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
 
             {/* Upgrade to Premium for buyers if !home.premium */}
             {!home.premium && (
-              <div className="space-y-4 xl:sticky xl:top-20">
+              <div className="space-y-4 xl:sticky xl:top-4">
                 <section className="rounded-2xl border border-orange-200 dark:border-orange-500/20 bg-gradient-to-b from-orange-50 to-orange-50/30 dark:from-orange-950/20 dark:to-transparent p-4 shadow-xs">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-orange-500 text-white shadow-xs">
@@ -1514,25 +1512,6 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
             )}
             <button
               type="button"
-              onClick={() => {
-                if (!home.premium) {
-                  setLock("visit");
-                  return;
-                }
-                setVisitAuditTarget(contact);
-                setContact(null);
-              }}
-              className="mt-3 w-full rounded-xl border border-orange-200 dark:border-white/10 bg-orange-50/50 dark:bg-white/5 py-2.5 px-3 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <ShieldIcon size={14} />
-              <span>
-                {visitSaved
-                  ? "Audit Storefront Again"
-                  : "Verify Storefront & Earn ₦500"}
-              </span>
-            </button>
-            <button
-              type="button"
               onClick={() => setContact(null)}
               className="mt-3 w-full text-xs font-semibold text-gray-500 hover:text-ink"
             >
@@ -1587,80 +1566,62 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
         onPlace={() => navigate("/hub/advert")}
       />
 
-      <BuyerGigsModal
-        open={gigsModalOpen}
-        onClose={() => setGigsModalOpen(false)}
-        isPremium={home.premium}
-        onUpgrade={() => navigate("/pricing?for=buyers")}
-      />
-
       {lock && (
         <HubLockedModal
           stacked={contact !== null}
           variant="upgrade"
           badge="Premium Exclusive"
           title={
-            lock === "visit"
-              ? "Storefront Visits are on Premium"
-              : lock === "community"
-                ? "Buyer Community is on Premium"
-                : lock === "place"
-                  ? "Place Advert is on Premium"
-                  : lock === "boost"
-                    ? "Listing Boost is on Premium"
-                    : lock === "broadcast"
-                      ? "Broadcast is on Premium"
-                      : lock === "sectors"
-                        ? "Sector Filtering is on Premium"
-                        : lock === "favourite"
-                          ? "Saving Favourites is on Premium"
-                          : "Direct Vendor Contact is on Premium"
+            lock === "community"
+              ? "Buyer Community is on Premium"
+              : lock === "place"
+                ? "Place Advert is on Premium"
+                : lock === "boost"
+                  ? "Listing Boost is on Premium"
+                  : lock === "broadcast"
+                    ? "Broadcast is on Premium"
+                    : lock === "sectors"
+                      ? "Sector Filtering is on Premium"
+                      : lock === "favourite"
+                        ? "Saving Favourites is on Premium"
+                        : "Direct Vendor Contact is on Premium"
           }
           body={
-            lock === "visit"
-              ? "Browse verified vendor storefronts directly from the Hub feed. Upgrade to unlock direct storefront visits."
-              : lock === "community"
-                ? "Join commerce discussions with fellow buyers and verified vendors. Upgrade to unlock community tools."
-                : lock === "place"
-                  ? "Place adverts to reach buyers across the platform. Upgrade to unlock advertising."
-                  : lock === "boost"
-                    ? "Boost your listings to appear at the top of the feed. Upgrade to unlock boosting."
-                    : lock === "broadcast"
-                      ? "Broadcast your updates to active buyers online. Upgrade to unlock broadcasts."
-                      : lock === "sectors"
-                        ? "Filter listings and adverts by industry sector. Upgrade to unlock all sectors."
-                        : lock === "favourite"
-                          ? "Bookmark vendors and listings to revisit later. Upgrade to save favourites."
-                          : "Reach vendors directly with verified phone and direct WhatsApp handoff."
+            lock === "community"
+              ? "Join commerce discussions with fellow buyers and verified vendors. Upgrade to unlock community tools."
+              : lock === "place"
+                ? "Place adverts to reach buyers across the platform. Upgrade to unlock advertising."
+                : lock === "boost"
+                  ? "Boost your listings to appear at the top of the feed. Upgrade to unlock boosting."
+                  : lock === "broadcast"
+                    ? "Broadcast your updates to active buyers online. Upgrade to unlock broadcasts."
+                    : lock === "sectors"
+                      ? "Filter listings and adverts by industry sector. Upgrade to unlock all sectors."
+                      : lock === "favourite"
+                        ? "Bookmark vendors and listings to revisit later. Upgrade to save favourites."
+                        : "Reach vendors directly with verified phone and direct WhatsApp handoff."
           }
           benefits={
-            lock === "visit"
+            lock === "community"
               ? [
-                  "Browse verified merchant storefronts directly from feed",
-                  "Direct WhatsApp handoff with verified merchant contacts",
-                  "Exclusive discounts and wholesale pricing access",
-                  "Zero platform intermediary fees on orders",
+                  "Connect directly with verified vendors & fellow buyers across Nigeria",
+                  "Access exclusive group deals and bulk procurement discounts",
+                  "Participate in buyer-vendor Q&A and trusted reviews",
+                  "Priority customer support and deal arbitration",
                 ]
-              : lock === "community"
+              : lock === "favourite"
                 ? [
-                    "Connect directly with verified vendors & fellow buyers across Nigeria",
-                    "Access exclusive group deals and bulk procurement discounts",
-                    "Participate in buyer-vendor Q&A and trusted reviews",
-                    "Priority customer support and deal arbitration",
+                    "Save unlimited go-to vendors and listings to your shortlist",
+                    "Instant notifications when saved vendors post deals or broadcasts",
+                    "Quick re-orders and price drop tracking",
+                    "Sync saved items across web and mobile",
                   ]
-                : lock === "favourite"
-                  ? [
-                      "Save unlimited go-to vendors and listings to your shortlist",
-                      "Instant notifications when saved vendors post deals or broadcasts",
-                      "Quick re-orders and price drop tracking",
-                      "Sync saved items across web and mobile",
-                    ]
-                  : [
-                      "Access verified merchant phone numbers and direct WhatsApp links",
-                      "Fast-track response from top-rated sellers",
-                      "Verified buyer badge on all inquiries",
-                      "Zero lead booking fees",
-                    ]
+                : [
+                    "Access verified merchant phone numbers and direct WhatsApp links",
+                    "Fast-track response from top-rated sellers",
+                    "Verified buyer badge on all inquiries",
+                    "Zero lead booking fees",
+                  ]
           }
           ctaLabel="Upgrade to Premium"
           ctaHref="/pricing?for=buyers"
@@ -1672,20 +1633,6 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
         <PosterPreviewLightbox
           src={advertLightboxSrc}
           onClose={() => setAdvertLightboxSrc(null)}
-        />
-      )}
-
-      {visitAuditTarget && (
-        <StoreVisitCheckModal
-          vendorId={visitAuditTarget.vendorId}
-          vendorName={visitAuditTarget.vendorName}
-          vendorAvatar={visitAuditTarget.vendorAvatar}
-          vendorArea={visitAuditTarget.area}
-          onClose={() => setVisitAuditTarget(null)}
-          onSuccess={() => {
-            setVisitAuditTarget(null);
-            setVisitSaved(true);
-          }}
         />
       )}
     </div>
@@ -2219,7 +2166,6 @@ function BuyerTools({
   onLock,
   onOpenChooseSectors,
   onOpenMyAdverts,
-  onOpenGigs,
 }: {
   home: HubHome;
   prefs: HubBroadcastPrefs;
@@ -2229,7 +2175,6 @@ function BuyerTools({
   onLock: (kind: "broadcast" | "sectors" | "place") => void;
   onOpenChooseSectors: () => void;
   onOpenMyAdverts: () => void;
-  onOpenGigs: () => void;
 }) {
   const allSectors = prefs.promoSectors.length === 0;
 
@@ -2356,63 +2301,6 @@ function BuyerTools({
             />
           )}
         </button>
-
-        {/* Tool 5: Gigs & Tasks (Jobs Won by Buyer) */}
-        <button
-          type="button"
-          onClick={() => {
-            if (!home.premium) {
-              onLock("place");
-            } else {
-              onOpenGigs();
-            }
-          }}
-          className="w-full group flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 dark:border-white/5 hover:border-emerald-300 dark:hover:border-emerald-500/30 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/5 transition-all text-left cursor-pointer"
-        >
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
-            <BriefcaseIcon size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <span className="text-xs font-bold text-ink group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-              Gigs &amp; Bounties
-            </span>
-            <p className="text-[11px] text-gray-500 dark:text-ink/60 truncate mt-0.5">
-              Win vendor tasks &amp; cash rewards
-            </p>
-          </div>
-          {!home.premium ? (
-            <LockIcon size={14} className="shrink-0 text-gray-400" />
-          ) : (
-            <ChevronRight
-              size={15}
-              className="shrink-0 text-gray-300 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all"
-            />
-          )}
-        </button>
-      </div>
-
-      {/* Account / Billing */}
-      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-white/5">
-        <HubLink
-          href="/pricing?for=buyers"
-          className="w-full group flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 dark:border-white/5 hover:border-orange-300 dark:hover:border-orange-500/30 hover:bg-orange-50/50 dark:hover:bg-orange-500/5 transition-all text-left cursor-pointer"
-        >
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 group-hover:bg-amber-500 group-hover:text-white transition-colors">
-            <CrownIcon size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <span className="text-xs font-bold text-ink group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-              Billing &amp; Plans
-            </span>
-            <p className="text-[11px] text-gray-500 dark:text-ink/60 truncate mt-0.5">
-              Buyer membership &amp; limits
-            </p>
-          </div>
-          <ChevronRight
-            size={15}
-            className="shrink-0 text-gray-300 group-hover:text-amber-500 group-hover:translate-x-0.5 transition-all"
-          />
-        </HubLink>
       </div>
     </section>
   );
@@ -2712,7 +2600,6 @@ function FeedCard({
   premium,
   favourite,
   onContact,
-  onVisit,
   onReview,
   onFavourite,
   onBoost,
@@ -2725,7 +2612,6 @@ function FeedCard({
   favourite: boolean;
   featuredVendors?: HubFeaturedVendor[];
   onContact: () => void;
-  onVisit: () => void;
   onReview: () => void;
   onFavourite: () => void;
   onBoost?: () => void;
@@ -2840,7 +2726,7 @@ function FeedCard({
   return (
     <article
       ref={cardRef}
-      className="relative rounded-2xl border border-gray-200 dark:border-white/10 bg-surface transition-all duration-200 overflow-hidden shadow-xs hover:border-gray-300 dark:hover:border-white/20"
+      className="relative rounded-none sm:rounded-2xl border border-gray-200 dark:border-white/10 bg-surface transition-all duration-200 overflow-hidden shadow-xs hover:border-gray-300 dark:hover:border-white/20"
     >
       {/* ── Top Header: Vendor Identity & Classification Badge ── */}
       <div className="p-4 sm:p-5 pb-3 flex items-start justify-between gap-3">
@@ -3243,7 +3129,12 @@ function FeedCard({
                 if (isAdvert) {
                   const img = gallery[0];
                   if (img) onOpenAdvertImage?.(img);
-                } else if (productHref) {
+                } else if (
+                  productHref &&
+                  productHref.length < 200 &&
+                  productHref.startsWith("/")
+                ) {
+                  // Only navigate if productHref is a valid route (not a long image token)
                   navigate(productHref);
                 }
               }}
@@ -3376,15 +3267,6 @@ function FeedCard({
                 <span>Contact</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onVisit}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 text-gray-700 dark:text-ink px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-xs"
-            >
-              {!premium && <LockIcon size={12} />}
-              <span>Visit check</span>
-            </button>
 
             <button
               type="button"

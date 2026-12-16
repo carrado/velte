@@ -1,6 +1,10 @@
 import { fetchMyRequests } from "@/services/buyerRequests";
 import { fetchNotifications } from "@/services/notifications";
 import { cartApi } from "@/services/cart";
+import { fetchMyBuyerReferrals } from "@/services/referrals";
+import { fetchMyCasualServices } from "@/services/casualServices";
+import { fetchGigDetails, fetchJob } from "@/services/opportunities";
+import { fetchShoppingPlans } from "@/services/shoppingPlan";
 import { queryKeys } from "@/lib/query-keys";
 import { categoriesApi } from "@/services/products";
 import {
@@ -27,13 +31,13 @@ import type { PrefetchTask } from "@/lib/prefetch-routes";
 // vendor dashboard never has to consider — see the buyer check below).
 
 export function getChatRouteKey(href: string): string {
-  // "/chat/requests" → "requests", "/chat" → "". Mirrors prefetch-routes.ts's
-  // own getRouteKey, just stripping the "chat" segment (this tree's shell
-  // root) instead of a userId. /hub sits outside that shell, so its own
-  // first segment is the key.
-  const segments = href.split("/").filter(Boolean);
-  if (segments[0] === "hub") return segments.join("/");
-  return segments.slice(1).join("/");
+  // "/chat" → "", "/orders" → "orders", "/hub/gigs" → "hub/gigs". Since
+  // 2026-12-03 the buyer pages live at top-level URLs (the buyer shell), so
+  // the path itself is the key; the "chat" root is the only segment stripped
+  // (legacy "/chat/requests" still maps to "requests").
+  const segments = href.split("?")[0].split("/").filter(Boolean);
+  if (segments[0] === "chat") return segments.slice(1).join("/");
+  return segments.join("/");
 }
 
 // Every route below is buyer-only — a signed-out visitor gets an empty task
@@ -69,6 +73,37 @@ export function getChatPrefetchTasks(routeKey: string): PrefetchTask[] {
       {
         queryKey: queryKeys.products.list({ limit: 50 }),
         queryFn: () => categoriesApi.getProducts({ limit: 50 }),
+      },
+    ];
+  }
+
+  // One gig detail (gigs-jobs/gigs/:id or opportunities/gigs/:id)
+  const gigDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/gigs\/([^/]+)$/,
+  );
+  if (gigDetailMatch) {
+    const gigId = gigDetailMatch[1];
+    return [
+      {
+        queryKey: queryKeys.opportunities.gigDetail(gigId),
+        queryFn: () => fetchGigDetails(gigId),
+      },
+    ];
+  }
+
+  const jobDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/jobs\/([^/]+)$/,
+  );
+  if (jobDetailMatch) {
+    const jobId = jobDetailMatch[1];
+    const buyerOnly =
+      Boolean(useBuyerStore.getState().buyer) && !useUserStore.getState().user;
+    return [
+      {
+        queryKey: buyerOnly
+          ? queryKeys.opportunities.openJob(jobId)
+          : queryKeys.opportunities.jobDetail(jobId),
+        queryFn: () => fetchJob(jobId),
       },
     ];
   }
@@ -115,6 +150,40 @@ export function getChatPrefetchTasks(routeKey: string): PrefetchTask[] {
           queryFn: cartApi.listOrders,
         },
       ];
+    case "referrals":
+      return [
+        {
+          queryKey: queryKeys.referrals.buyerMine,
+          queryFn: fetchMyBuyerReferrals,
+        },
+      ];
+    case "shopping-plan":
+      return [
+        {
+          queryKey: ["shopping-plan", "mine"],
+          queryFn: fetchShoppingPlans,
+        },
+      ];
+    case "gigs-jobs":
+    case "opportunities":
+      return [
+        {
+          queryKey: queryKeys.hub.gigs.explore("all", "", "all"),
+          queryFn: () =>
+            fetchHubGigs({ workMode: "all", search: "", category: "all" }),
+        },
+        {
+          queryKey: queryKeys.hub.gigs.mine,
+          queryFn: fetchMyBuyerGigs,
+        },
+      ];
+    case "services":
+      return [
+        {
+          queryKey: queryKeys.casualServices.mine,
+          queryFn: fetchMyCasualServices,
+        },
+      ];
     case "hub":
       return [
         {
@@ -135,18 +204,6 @@ export function getChatPrefetchTasks(routeKey: string): PrefetchTask[] {
         {
           queryKey: queryKeys.hub.buyerAdverts,
           queryFn: fetchBuyerSponsoredAdverts,
-        },
-      ];
-    case "hub/gigs":
-      return [
-        {
-          queryKey: queryKeys.hub.gigs.explore("all", "", "all"),
-          queryFn: () =>
-            fetchHubGigs({ workMode: "all", search: "", category: "all" }),
-        },
-        {
-          queryKey: queryKeys.hub.gigs.mine,
-          queryFn: fetchMyBuyerGigs,
         },
       ];
     // "" (bare /chat) and anything else this tree doesn't recognise — no

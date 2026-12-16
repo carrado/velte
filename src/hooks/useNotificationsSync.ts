@@ -6,6 +6,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { fetchNotifications } from "@/services/notifications";
 import { useNotificationsStore } from "@/store/notificationsStore";
 import { sharedWsClient, type HubWsClientMessage } from "@/lib/wsClient";
+import { useRealtimeEntitySync } from "@/hooks/useRealtime";
 
 /**
  * Keeps the notification store in sync with the backend feed in real time.
@@ -25,6 +26,9 @@ export function useNotificationsSync(userId: string | undefined) {
   const [wsConnected, setWsConnected] = useState(
     () => sharedWsClient.getStatus().isConnected,
   );
+
+  // Gigs and orders refresh themselves when the server signals a change.
+  useRealtimeEntitySync(Boolean(userId));
 
   // Real-time bell via Service Worker push fallback
   useEffect(() => {

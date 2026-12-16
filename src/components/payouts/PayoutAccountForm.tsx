@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { payoutsApi } from "@/services/payouts";
+import { useUserStore } from "@/store/userStore";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import {
@@ -47,7 +48,6 @@ export default function PayoutAccountForm({
    *  portaling to `document.body` puts the list under the modal overlay. */
   popupContainer?: HTMLElement | null;
 }) {
-  const queryClient = useQueryClient();
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
 
@@ -91,7 +91,9 @@ export default function PayoutAccountForm({
   const saveMutation = useMutation({
     mutationFn: () => payoutsApi.save({ bankCode, accountNumber }),
     onSuccess: (saved) => {
-      queryClient.setQueryData(queryKeys.payouts.account, saved);
+      // The session is where the saved account is read from; put the new
+      // one there so the Settings card and the setup gate update at once.
+      useUserStore.getState().updateUser({ payout: saved });
       setBankCode("");
       setAccountNumber("");
       toast.success("Payout account saved");

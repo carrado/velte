@@ -1,5 +1,6 @@
 import { useUserStore } from "@/store/userStore";
 import { useBuyerStore } from "@/store/buyerStore";
+import { goToServiceUnavailable } from "@/lib/serviceUnavailable";
 import type { User } from "@/types/user";
 import type { Buyer } from "@/types/buyer";
 
@@ -50,6 +51,13 @@ export async function syncSession(options?: {
         sessionSettled = true;
         useUserStore.getState().clearUser();
         useBuyerStore.getState().clearBuyer();
+        return;
+      }
+
+      // 503 = the backend can't answer, so we can't know who this is. Not
+      // settled, not signed out — send them to the error page.
+      if (res.status === 503) {
+        goToServiceUnavailable();
         return;
       }
 

@@ -173,6 +173,7 @@ import type {
   VendorMatch,
 } from "@/types/search";
 import type { CartAddOutcome } from "@/types/cart";
+import type { CasualServiceMatch } from "@/types/casualService";
 
 // POST /api/search   (public — no buyer account, mirrors the public
 // /store/[handle] pattern). Velte build-order step (d): each call streams a
@@ -370,6 +371,37 @@ async function hasContactableVendorsForQuery(
     return productHits > 0 || storeHits > 0;
   } catch (err) {
     console.error("[search] contactable-vendor check failed:", err);
+    return false;
+  }
+}
+
+/**
+ * Vendors who tagged the sector even though retrieval found no listing.
+ * Used only after products, stores and casual services are all empty, so
+ * the reach-out offer still appears for a service or product nobody has
+ * uploaded. Fails closed: a probe error must not invent a vendor.
+ */
+async function hasSectorVendors(
+  query: string,
+  excludeVendorId?: string | null,
+): Promise<boolean> {
+  const q = query.trim();
+  if (!q) return false;
+  try {
+    const data = await backendData<{ available: boolean }>(
+      "/buyer-requests/sector-available",
+      {
+        method: "POST",
+        body: {
+          query: q,
+          ...(excludeVendorId ? { excludeVendorId } : {}),
+        },
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    return Boolean(data.available);
+  } catch (err) {
+    console.error("[search] sector-vendor check failed:", err);
     return false;
   }
 }
@@ -1412,6 +1444,7 @@ function extractOutcome(result: Awaited<ReturnType<typeof callLLM>>) {
     matchTier?: MatchTier;
     matchQuality?: MatchQuality;
     externalSuggestions?: NearbyBusiness[];
+    casualServices?: CasualServiceMatch[];
   };
   // .filter, not .findLast, for the RESULTS — found live: the single-call
   // .findLast this used to be silently DROPPED every earlier call's real
@@ -1491,6 +1524,13 @@ function extractOutcome(result: Awaited<ReturnType<typeof callLLM>>) {
       storeOutputs.flatMap((o) => o.results ?? []).map((s) => [s.storeId, s]),
     ).values(),
   );
+  const casualServices = Array.from(
+    new Map(
+      storeOutputs
+        .flatMap((o) => o.casualServices ?? [])
+        .map((service) => [service.id, service]),
+    ).values(),
+  );
   const furtherStores = Array.from(
     new Map(
       storeOutputs
@@ -1550,6 +1590,7 @@ function extractOutcome(result: Awaited<ReturnType<typeof callLLM>>) {
   const hasUsefulResults =
     products.length > 0 ||
     stores.length > 0 ||
+    casualServices.length > 0 ||
     vendorProducts.length > 0 ||
     externalStoreSuggestions.length > 0;
   const clarification = hasUsefulResults ? null : clarifyCandidate;
@@ -1561,6 +1602,7 @@ function extractOutcome(result: Awaited<ReturnType<typeof callLLM>>) {
     products,
     stores,
     furtherStores,
+    casualServices,
     storesQuery,
     productsMatchTier,
     storesMatchTier,
@@ -4719,8 +4761,10 @@ async function handleSearch(req: Request) {
           // Instagram found nothing, per the fallback ordering above.
           const shownVendorPlaces =
             vendorInstagramLeads.length > 0 ? [] : vendorPlaces;
+          const agreementCasualServices =
+            "casualServices" in storeResult ? storeResult.casualServices : [];
           const vendorReply = businessType
-            ? vendorStores.length > 0
+            ? vendorStores.length > 0 || agreementCasualServices.length > 0
               ? "Here's who I found who might be able to help with that — take a look below."
               : vendorInstagramLeads.length > 0 || shownVendorPlaces.length > 0
                 ? "No Velte vendor for that yet — but here are some businesses off Velte that might be able to help."
@@ -4735,6 +4779,7 @@ async function handleSearch(req: Request) {
             products: [],
             weakProducts: [],
             stores: vendorStores,
+            casualServices: agreementCasualServices,
             furtherStores:
               "furtherResults" in storeResult ? storeResult.furtherResults : [],
             storesQuery: businessType || null,
@@ -5963,6 +6008,7 @@ async function handleSearch(req: Request) {
           !outcome.buyerRequestOffered &&
           outcome.products.length === 0 &&
           outcome.stores.length === 0 &&
+          (outcome.casualServices?.length ?? 0) === 0 &&
           outcome.vendorProducts.length === 0 &&
           (outcome.productCall || outcome.storeCall)
         ) {
@@ -6165,6 +6211,13 @@ async function handleSearch(req: Request) {
               )
             : { eligible: false, kept: [] };
 
+          // Retrieval can miss a vendor who tagged the sector and never
+          // listed this exact product or service. The same offer still
+          // stands, and creating the request is what actually pings them.
+          const sectorFallback = storeScanEligibility.eligible
+            ? false
+            : await hasSectorVendors(scanTerm, excludeVendorId);
+
           if (productScanResult && productScanResult.results.length) {
             // A real product/service LISTING for the separately-named
             // half of a dual-intent turn — same confidence tier as the
@@ -6180,7 +6233,7 @@ async function handleSearch(req: Request) {
             };
             replyOverride =
               "Found a real match on Velte for that — take a look below.";
-          } else if (storeScanEligibility.eligible) {
+          } else if (storeScanEligibility.eligible || sectorFallback) {
             outcome = { ...outcome, buyerRequestOffered: true };
             buyerRequestMatchQuery = scanTerm;
             // Same external-offer check the asymmetric productCall-only
@@ -6229,7 +6282,7 @@ async function handleSearch(req: Request) {
                 : foundPossibleVendorPhrase(
                     scanLabel,
                     isServiceQuery,
-                    storeScanEligibility.kept[0],
+                    sectorFallback ? undefined : storeScanEligibility.kept[0],
                   ),
               [],
             );
@@ -6555,6 +6608,7 @@ async function handleSearch(req: Request) {
           products,
           stores,
           furtherStores,
+          casualServices,
           storesQuery,
           productsMatchTier,
           storesMatchTier,
@@ -6637,6 +6691,7 @@ async function handleSearch(req: Request) {
           !clarification &&
           products.length === 0 &&
           stores.length === 0 &&
+          casualServices.length === 0 &&
           vendorProducts.length === 0 &&
           !buyerRequestOffered;
         if (nothingOnVelte && hasExternalConnectors()) {
@@ -7297,6 +7352,7 @@ async function handleSearch(req: Request) {
           !clarification &&
           stores.length === 0 &&
           products.length === 0 &&
+          casualServices.length === 0 &&
           Boolean(vendorSearchTerm) &&
           externalOffers.length > 0;
 
@@ -7318,6 +7374,7 @@ async function handleSearch(req: Request) {
           products,
           weakProducts,
           stores: displayStores,
+          casualServices,
           furtherStores: displayFurtherStores,
           storesQuery,
           productStores,

@@ -14,13 +14,6 @@ export const payoutsApi = {
     return banks;
   },
 
-  async get(): Promise<PayoutAccount | null> {
-    const { payout } = await api.get<{ payout: PayoutAccount | null }>(
-      "/api/payouts",
-    );
-    return payout;
-  },
-
   async resolve(payload: SavePayoutAccountPayload): Promise<ResolvedAccount> {
     return api.post<ResolvedAccount>("/api/payouts/resolve", payload);
   },

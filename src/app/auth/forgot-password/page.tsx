@@ -31,7 +31,9 @@ export default function ForgotPassword() {
   const forgotMutation = useMutation({
     mutationFn: (data: { email: string }) => passwordApi.sendOTP(data),
     onSuccess: (_, variables) => {
-      toast.success("OTP sent to your email!");
+      // Same message whether or not an account exists — the server answers
+      // identically on purpose, so the page must not claim a code was sent.
+      toast.success("If that email has an account, a code is on its way.");
       // Redirect to reset password page with email query param
       router.push(
         `/auth/reset-password?email=${encodeURIComponent(variables.email)}`,
@@ -87,8 +89,9 @@ export default function ForgotPassword() {
                 Forgot your password?
               </h1>
               <p className="text-gray-500 text-sm">
-                Enter your email and we&apos;ll send you a one-time password
-                (OTP) to reset your password.
+                Enter the email on your account and we&apos;ll send you a
+                one-time code to reset your password. This works for buyer,
+                vendor and logistics accounts.
               </p>
             </div>
 

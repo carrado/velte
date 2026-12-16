@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { backendData } from "@/lib/server/backend";
+import { BackendError, backendData } from "@/lib/server/backend";
 import { getActorAuth } from "@/lib/server/buyerGuards";
 import { fail } from "@/lib/server/guards";
 
@@ -27,6 +27,13 @@ export async function POST(
     });
     return NextResponse.json(data);
   } catch (err) {
+    if (err instanceof BackendError) {
+      const code = (err.data as { code?: string } | null)?.code;
+      return NextResponse.json(
+        { error: err.message, ...(code ? { code } : {}) },
+        { status: err.status },
+      );
+    }
     return fail(err, "Couldn't submit completion proof.");
   }
 }

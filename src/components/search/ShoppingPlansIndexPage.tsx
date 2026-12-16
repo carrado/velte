@@ -264,7 +264,7 @@ function PlanRow({
   return (
     <motion.button
       type="button"
-      onClick={() => navigate(`/chat/shopping-plan/${plan.id}`)}
+      onClick={() => navigate(`/shopping-plan/${plan.id}`)}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{

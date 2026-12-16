@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usersApi } from "@/services/users";
 import { passwordStrength } from "../schema";
+import { readRedirectParam } from "@/lib/safeRedirect";
 import type { Buyer } from "@/types/buyer";
 
 const buyerSignupSchema = z
@@ -83,7 +84,9 @@ export default function BuyerSignupPanel({ onBack }: Props) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   function handleGoogleSignedIn(_buyer: Buyer) {
-    router.replace("/");
+    // A sign-up that started on /chat (?redirect=/chat) goes back there;
+    // every other buyer sign-up lands on the Hub.
+    router.replace(readRedirectParam() ?? "/hub");
   }
 
   const signupMutation = useMutation({
@@ -93,7 +96,12 @@ export default function BuyerSignupPanel({ onBack }: Props) {
       toast.success(
         "Account created! Please check your email for the verification code.",
       );
-      router.push(`/auth/verify?email=${encodeURIComponent(variables.email)}`);
+      const back = readRedirectParam();
+      router.push(
+        `/auth/verify?email=${encodeURIComponent(variables.email)}${
+          back ? `&redirect=${encodeURIComponent(back)}` : ""
+        }`,
+      );
     },
     onError: (error: Error) => {
       toast.error(

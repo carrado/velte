@@ -1,6 +1,8 @@
-import { redirect } from "next/navigation";
+﻿import { legacyRedirect } from "@/lib/server/legacyRedirect";
 
-// The buyer Hub has its own page, outside the chat shell.
-export default function Page() {
-  redirect("/hub");
+// Moved out of the /chat shell (2026-12-03) - kept so old links still land.
+export default async function Page(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return legacyRedirect("/hub", props.searchParams);
 }

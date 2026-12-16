@@ -52,6 +52,7 @@ import {
   comparisonDetailFor,
 } from "@/components/search/ComparisonTemplate";
 import { StoreResultCard } from "@/components/search/StoreResultCard";
+import { CasualServiceResultCard } from "@/components/search/CasualServiceResultCard";
 import { ExternalBusinessCard } from "@/components/search/ExternalBusinessCard";
 import { InstagramLeadCard } from "@/components/search/InstagramLeadCard";
 import { ExternalOfferCard } from "@/components/search/ExternalOfferCard";
@@ -72,6 +73,7 @@ import { useBuyerStore } from "@/store/buyerStore";
 import { useCreditsStore } from "@/store/creditsStore";
 import { isBillableTurn } from "@/lib/turnBillable";
 import { CREDIT_COST } from "@/lib/credits";
+import type { CasualServiceMatch } from "@/types/casualService";
 import type { Buyer } from "@/types/buyer";
 import type { IconComponent } from "@/types/common";
 import {
@@ -462,6 +464,7 @@ function storedTurnToConversationTurn(
     // TYPE now claims. TypeScript only checks what this file writes, never
     // what old data actually contains once it round-trips through storage.
     instagramLeads: stored.instagramLeads ?? [],
+    casualServices: stored.casualServices ?? [],
     // Same defensive reasoning, for the equally-new vendor-search-offer
     // pair — a boolean `undefined` wouldn't crash the `&&` check that
     // gates its own render block, but defaulting it here keeps this turn
@@ -488,6 +491,7 @@ function turnToStoredSnapshot(turn: ConversationTurn): StoredSearchTurn {
     weakProducts: turn.weakProducts,
     stores: turn.stores,
     furtherStores: turn.furtherStores,
+    casualServices: turn.casualServices ?? [],
     storesQuery: turn.storesQuery,
     productStores: turn.productStores,
     storeServices: turn.storeServices,
@@ -951,6 +955,7 @@ interface ConversationTurn {
   // comment. Rendered as its own clearly-labeled section, never blended
   // indistinguishably into `stores`.
   furtherStores: StoreMatch[];
+  casualServices?: CasualServiceMatch[];
   // The businessType actually searched for this turn (e.g. "tailor") — null
   // when searchStores wasn't called. Passed to StoreResultCard only for a
   // pure vendor/store result (turn.products empty), so its WhatsApp message
@@ -1536,6 +1541,7 @@ function ConversationTurnView({
                 <div className="space-y-6">
                   {turn.products.length > 0 ||
                   turn.stores.length > 0 ||
+                  (turn.casualServices?.length ?? 0) > 0 ||
                   turn.vendorProducts.length > 0 ? (
                     <>
                       <FormattedReply text={turn.reply} />
@@ -1794,6 +1800,20 @@ function ConversationTurnView({
                               />
                             );
                           })()}
+                        </div>
+                      )}
+                      {(turn.casualServices?.length ?? 0) > 0 && (
+                        <div className="space-y-3">
+                          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                            Individuals offering this
+                          </h2>
+                          <CardCarousel
+                            items={turn.casualServices ?? []}
+                            getKey={(service) => service.id}
+                            renderItem={(service) => (
+                              <CasualServiceResultCard match={service} />
+                            )}
+                          />
                         </div>
                       )}
                     </>
@@ -4037,6 +4057,7 @@ export function SearchHome() {
             weakProducts: event.weakProducts,
             stores: dedupedStores,
             furtherStores: dedupedFurtherStores,
+            casualServices: event.casualServices ?? [],
             storesQuery: event.storesQuery,
             productStores: event.productStores,
             storeServices: event.storeServices,

@@ -16,7 +16,6 @@ import StoreNavbar from "./_components/StoreNavbar";
 import StoreHero from "./_components/StoreHero";
 import StoreFooter from "./_components/StoreFooter";
 import StoreTabs from "./_components/StoreTabs";
-import StoreMobileBottomNav from "./_components/StoreMobileBottomNav";
 import { isEnterpriseVendor } from "@/lib/enterprise";
 import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
 import { HubNotificationsSync } from "@/components/hub/HubNotificationsSync";
@@ -164,7 +163,9 @@ export default async function PublicStorePage({
   const goods = store.products;
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div
+      className={`min-h-screen bg-canvas pb-14 ${initialBuyer && !initialVendor ? "" : "md:pb-0"}`}
+    >
       <IdentitySessionSync />
       <HubNotificationsSync />
       <script
@@ -172,69 +173,66 @@ export default async function PublicStorePage({
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd(store)) }}
       />
-      <StoreNavbar initialVendor={initialVendor} initialBuyer={initialBuyer} />
-
-      <StoreHero
-        handle={store.handle}
-        name={store.name}
-        avatar={store.avatar}
-        gallery={store.gallery}
-        productImages={
-          goods.map((p) => p.mainImageUrl).filter(Boolean) as string[]
-        }
-        area={store.area}
-        state={store.state}
-        country={store.country}
-        locations={store.locations}
-        storeType={store.storeType}
-        sectors={store.sectors}
-        goodsCount={goods.length}
-        enterprise={isEnterpriseVendor(store)}
-        description={store.description}
-        ratingAvg={store.ratingAvg ?? null}
-        ratingCount={store.ratingCount ?? 0}
-        whatsappHref={whatsappHref}
-      />
-
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-        {/* ── Main Catalog and Categories ─────────────────────────────────── */}
-        <StoreTabs
-          goods={goods}
-          storeName={store.name}
-          storeHandle={store.handle}
-          whatsapp={store.whatsapp}
-          vendorId={store.vendorId}
-          isOwn={isOwn}
-          isEnterprise={isEnterprise}
-          sectors={store.sectors}
-          description={store.description}
-          adverts={store.adverts}
-          sidebar={null}
-          initialIsLoggedIn={initialIsLoggedIn}
+      <StoreNavbar initialVendor={initialVendor} initialBuyer={initialBuyer}>
+        <StoreHero
+          handle={store.handle}
+          name={store.name}
+          avatar={store.avatar}
           gallery={store.gallery}
-          locations={store.locations}
+          productImages={
+            goods.map((p) => p.mainImageUrl).filter(Boolean) as string[]
+          }
           area={store.area}
           state={store.state}
           country={store.country}
-          companyLocation={store.companyLocation}
+          locations={store.locations}
           storeType={store.storeType}
-          reviews={store.reviews}
-          ratingAvg={store.ratingAvg}
-          ratingCount={store.ratingCount}
-          ratingDistribution={store.ratingDistribution}
+          sectors={store.sectors}
+          goodsCount={goods.length}
+          enterprise={isEnterpriseVendor(store)}
+          description={store.description}
+          ratingAvg={store.ratingAvg ?? null}
+          ratingCount={store.ratingCount ?? 0}
+          whatsappHref={whatsappHref}
         />
-      </div>
 
-      <StoreFooter
-        name={store.name}
-        handle={store.handle}
-        area={store.area}
-        state={store.state}
-        sectors={store.sectors}
-      />
+        <div className="max-w-6xl mx-auto px-0 sm:px-6 pt-6">
+          {/* ── Main Catalog and Categories ─────────────────────────────────── */}
+          <StoreTabs
+            goods={goods}
+            storeName={store.name}
+            storeHandle={store.handle}
+            whatsapp={store.whatsapp}
+            vendorId={store.vendorId}
+            isOwn={isOwn}
+            isEnterprise={isEnterprise}
+            sectors={store.sectors}
+            description={store.description}
+            adverts={store.adverts}
+            sidebar={null}
+            initialIsLoggedIn={initialIsLoggedIn}
+            gallery={store.gallery}
+            locations={store.locations}
+            area={store.area}
+            state={store.state}
+            country={store.country}
+            companyLocation={store.companyLocation}
+            storeType={store.storeType}
+            reviews={store.reviews}
+            ratingAvg={store.ratingAvg}
+            ratingCount={store.ratingCount}
+            ratingDistribution={store.ratingDistribution}
+          />
+        </div>
 
-      {/* ── Mobile Bottom Navigation Bar ───────────────────────────────── */}
-      <StoreMobileBottomNav />
+        <StoreFooter
+          name={store.name}
+          handle={store.handle}
+          area={store.area}
+          state={store.state}
+          sectors={store.sectors}
+        />
+      </StoreNavbar>
     </div>
   );
 }

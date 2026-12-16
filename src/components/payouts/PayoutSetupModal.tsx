@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
 
-import { payoutsApi } from "@/services/payouts";
-import { queryKeys } from "@/lib/query-keys";
+import { useUserStore } from "@/store/userStore";
 import { BuildingIcon } from "@/components/icons/hero";
 import PayoutAccountForm from "./PayoutAccountForm";
 import { modalScrimClass } from "@/lib/modalScrim";
@@ -15,7 +13,7 @@ import { modalScrimClass } from "@/lib/modalScrim";
    answer — no close button, no Escape, no click-outside.
  *
  * It FAILS OPEN, and that is the important part. The modal appears only on a
- * definite `null` from the server. A failed or still-loading request renders
+ * definite `null` from the session. A missing or still-loading value renders
  * nothing, because the alternative is trapping a vendor behind an
  * undismissable dialog during a backend blip — locked out of orders and
  * wallet both, with no way forward but closing the tab. An outage must never
@@ -31,12 +29,13 @@ export default function PayoutSetupModal() {
     null,
   );
 
-  const { data: payout, isSuccess } = useQuery({
-    queryKey: queryKeys.payouts.account,
-    queryFn: () => payoutsApi.get(),
-  });
+  // The saved account rides the session (`GET /api/auth/session`), so there is
+  // no request of its own. `null` is the session saying "none on file";
+  // `undefined` is "not known" and, like a failed request used to, shows
+  // nothing.
+  const payout = useUserStore((state) => state.user?.payout);
 
-  const blocked = isSuccess && payout === null;
+  const blocked = payout === null;
 
   // The dialog owns the viewport while it's up, so the page behind it must
   // not scroll — on a phone a backdrop alone still leaves the body draggable.

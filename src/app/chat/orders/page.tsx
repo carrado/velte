@@ -1,13 +1,8 @@
-import type { Metadata } from "next";
+﻿import { legacyRedirect } from "@/lib/server/legacyRedirect";
 
-import { OrdersPage } from "@/components/chat/OrdersPage";
-
-export const metadata: Metadata = {
-  title: "Your orders · Velte",
-  description: "When you check out from your cart, the order lands here.",
-  robots: { index: false, follow: false },
-};
-
-export default function Page() {
-  return <OrdersPage />;
+// Moved out of the /chat shell (2026-12-03) - kept so old links still land.
+export default async function Page(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return legacyRedirect("/orders", props.searchParams);
 }

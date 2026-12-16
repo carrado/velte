@@ -14,6 +14,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { VelteLogo } from "@/components/VelteLogo";
 import { usersApi } from "@/services/users";
+import { safeRedirect } from "@/lib/safeRedirect";
 import {
   ArrowRightIcon,
   RefreshIcon,
@@ -44,7 +45,12 @@ function VerifyForm() {
     mutationFn: (data: { email: string; otp: string }) => usersApi.verify(data),
     onSuccess: () => {
       toast.success("Email verified successfully!");
-      router.push("/auth/login");
+      const back = safeRedirect(searchParams.get("redirect"));
+      router.push(
+        back
+          ? `/auth/login?redirect=${encodeURIComponent(back)}`
+          : "/auth/login",
+      );
     },
     onError: (error: Error) => {
       toast.error(error.message || "Invalid or expired code");

@@ -1,108 +1,281 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ElementType } from "react";
+import { Motorcycle } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Bike,
-  Building2,
-  Car,
-  CheckCircle2,
-  Copy,
-  Info,
-  KeyRound,
-  Package,
-  ShieldCheck,
-  User,
-  X,
-  Clock,
+  ArrowLeft,
   ArrowRight,
+  Building2,
+  Info,
+  ShieldCheck,
+  Truck,
+  X,
 } from "lucide-react";
 import { modalScrimClass } from "@/lib/modalScrim";
+import { ApiError } from "@/lib/api-client";
+import { DeliveryOptionList } from "@/components/delivery/DeliveryOptionList";
+import {
+  inviteLogisticsCompany,
+  quoteDelivery,
+  suggestRider,
+} from "@/services/logistics";
 import { cn } from "@/lib/utils";
+import type { ByolCourier } from "@/types/cart";
+import type { DeliveryCheck, DeliveryOption } from "@/types/logistics";
+
+type CourierKind = "velte" | "company" | "personal";
 
 interface ByolModalProps {
   open: boolean;
   onClose: () => void;
+  productId: string;
+  /** The vendor the order is bought from; Velte delivery companies are looked
+   *  up against the vendor's location. */
+  vendorId?: string;
   productTitle?: string;
   vendorName?: string;
-  onConfirmByol?: (details: {
-    courierType: string;
-    courierName: string;
-    riderPhone: string;
-    timeWindow: string;
-    instructions: string;
-  }) => void;
+  /** The state the order is going to, and whether a personal rider is allowed
+   *  for it. A rider is only for deliveries inside the vendor's state. */
+  deliveryState?: string;
+  check?: DeliveryCheck | null;
+  /** Called once the courier is invited, so the caller can attach it to the
+   *  cart and the order gets a pickup PIN at checkout. */
+  onConfirmByol?: (courier: ByolCourier) => void;
 }
 
-const COURIER_TYPES = [
+const COURIER_OPTIONS: {
+  id: CourierKind;
+  label: string;
+  desc: string;
+  icon: ElementType;
+}[] = [
   {
-    id: "bike",
-    label: "Dispatch Bike",
-    desc: "Gokada, Max, or private dispatch rider",
-    icon: Bike,
+    id: "velte",
+    label: "Velte Delivery Partner",
+    desc: "Vetted logistics companies on Velte. Compare prices, pick one and track the delivery here. They're paid only once you receive it.",
+    icon: Truck,
   },
   {
-    id: "agency",
-    label: "Logistics Agency",
-    desc: "DHL, GIG, Fez, Red Star, etc.",
+    id: "company",
+    label: "Your Own Company",
+    desc: "A delivery business you already use, such as GIG, Fez or Red Star. We invite them to Velte.",
     icon: Building2,
   },
   {
-    id: "ride",
-    label: "Ride Hailing Package",
-    desc: "Uber Package or Bolt Delivery driver",
-    icon: Car,
-  },
-  {
     id: "personal",
-    label: "Self / Representative",
-    desc: "You or a colleague collecting in person",
-    icon: User,
+    label: "Personal Dispatch",
+    desc: "A dispatch rider you know, for deliveries inside the vendor's state.",
+    icon: Motorcycle,
   },
 ];
 
-const TIME_WINDOWS = [
-  "Immediate (Within 1-2 hours)",
-  "Today (Afternoon 12PM - 4PM)",
-  "Today (Evening 4PM - 7PM)",
-  "Tomorrow Morning (9AM - 12PM)",
-  "Arrange with Vendor in Chat",
-];
+const inputClass =
+  "w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-transparent text-xs text-ink placeholder:text-gray-400 focus:outline-none focus:border-orange-500";
+
+function byolErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    return err.status === 401
+      ? "Sign in to add your own courier."
+      : err.message;
+  }
+  return "Something went wrong. Please try again.";
+}
+
+/** The Velte delivery companies that can carry this vendor's goods to the
+ *  buyer's state, priced for the journey. Without an address the price is an
+ *  estimate; the cart reprices exactly once the address is typed. */
+function VelteStep({
+  vendorId,
+  state,
+  onBack,
+  onPick,
+}: {
+  vendorId: string;
+  state: string;
+  onBack: () => void;
+  onPick: (option: DeliveryOption) => void;
+}) {
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: ["delivery-quote", vendorId, state],
+    queryFn: () => quoteDelivery({ vendorId, state }),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  return (
+    <>
+      <div className="overflow-y-auto space-y-4 pt-5 pr-1 text-sm text-ink flex-1">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-ink transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-orange-50 dark:bg-orange-950/40 dark:border-orange-900/40 px-3 py-1 text-xs font-semibold text-orange-600">
+            <Truck size={12} />
+            Velte Delivery Partner
+          </span>
+        </div>
+
+        {isPending ? (
+          <div className="space-y-2.5">
+            {[0, 1].map((i) => (
+              <div
+                key={i}
+                className="h-[68px] animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5"
+              />
+            ))}
+          </div>
+        ) : isError ? (
+          <p className="rounded-2xl border border-gray-200 dark:border-white/10 p-4 text-xs text-gray-600 dark:text-ink/70">
+            {"We couldn't look up delivery companies. "}
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="font-bold text-[#ff5500] hover:underline cursor-pointer"
+            >
+              Try again
+            </button>
+          </p>
+        ) : data.options.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-white/15 p-5 text-center">
+            <p className="text-sm font-bold text-ink">
+              No Velte company covers this route yet
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-ink/60">
+              {data.reason ??
+                `None of our delivery partners cover ${state} from this vendor's location.`}{" "}
+              You can still bring your own company or rider.
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="text-xs text-gray-600 dark:text-ink/70">
+              Prices are for delivery to {state}. You&apos;ll enter your exact
+              address in the cart, and the price is confirmed there before you
+              pay.
+            </p>
+            <DeliveryOptionList options={data.options} onSelect={onPick} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
 
 export function ByolModal({
   open,
   onClose,
+  productId,
+  vendorId,
+  deliveryState = "",
+  check = null,
   productTitle = "this item",
   vendorName = "the vendor",
   onConfirmByol,
 }: ByolModalProps) {
-  const [courierType, setCourierType] = useState("bike");
-  const [courierName, setCourierName] = useState("");
-  const [riderPhone, setRiderPhone] = useState("");
-  const [timeWindow, setTimeWindow] = useState(TIME_WINDOWS[0]);
-  const [instructions, setInstructions] = useState("");
-  const [copiedCode, setCopiedCode] = useState(false);
+  // Step 1 asks which kind of courier; step 2 is that kind's own form.
+  const [kind, setKind] = useState<CourierKind | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
 
-  const handleCopyGuide = () => {
-    const text = `Velte BYOL Pickup Guide for ${vendorName}:\n1. Order: ${productTitle}\n2. Pickup method: Bring Your Own Logistics (BYOL)\n3. Handover PIN: Will be provided on order confirmation.\n4. Courier must verify item condition before giving code to seller.`;
-    navigator.clipboard.writeText(text);
-    setCopiedCode(true);
-    toast.success("BYOL courier instructions copied to clipboard!");
-    setTimeout(() => setCopiedCode(false), 2500);
+  const isCompany = kind === "company";
+
+  const handleClose = () => {
+    if (submitting) return;
+    setKind(null);
+    onClose();
   };
 
-  const handleConfirm = () => {
-    onConfirmByol?.({
-      courierType,
-      courierName: courierName.trim() || courierType,
-      riderPhone: riderPhone.trim(),
-      timeWindow,
-      instructions: instructions.trim(),
-    });
-    toast.success("BYOL courier logistics selected for this order!");
+  const finish = (message: string) => {
+    if (kind && kind !== "velte") {
+      onConfirmByol?.({
+        courierKind: kind,
+        courierName: name.trim(),
+        courierPhone: kind === "personal" ? phone.trim() : null,
+        courierEmail: kind === "company" ? email.trim() : null,
+      });
+    }
+    toast.success(message);
+    setKind(null);
     onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || !kind) return;
+
+    if (name.trim().length < 2) {
+      toast.error(
+        isCompany
+          ? "Enter the logistics company's name."
+          : "Enter the rider's name.",
+      );
+      return;
+    }
+
+    if (isCompany) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        toast.error("Enter the company's email address.");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const { status } = await inviteLogisticsCompany({
+          companyName: name.trim(),
+          email: email.trim(),
+        });
+        finish(
+          status === "invited"
+            ? `We've emailed ${name.trim()} an invitation to join Velte.`
+            : status === "already_onboarded"
+              ? `${name.trim()} is already a Velte logistics provider.`
+              : status === "already_applied"
+                ? `${name.trim()} has already applied to join Velte.`
+                : "That company has already been invited, so no new email was sent.",
+        );
+      } catch (err) {
+        toast.error(byolErrorMessage(err));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (phone.replace(/\D/g, "").length < 10) {
+      toast.error("Enter the rider's phone number.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { status } = await suggestRider({
+        name: name.trim(),
+        phone: phone.trim(),
+        productId,
+        state: deliveryState,
+        productTitle,
+        vendorName,
+      });
+      finish(
+        status === "already_notified"
+          ? `${name.trim()} has already been told you chose them.`
+          : `${name.trim()} has been told you chose them.`,
+      );
+    } catch (err) {
+      toast.error(byolErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -114,7 +287,7 @@ export function ByolModal({
         "fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 overflow-y-auto",
         modalScrimClass(),
       )}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="relative w-full max-w-xl rounded-3xl bg-surface border border-gray-200 dark:border-white/10 shadow-2xl p-5 sm:p-7 overflow-hidden my-auto max-h-[92dvh] flex flex-col"
@@ -124,26 +297,27 @@ export function ByolModal({
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100 dark:border-white/5">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-2xl bg-orange-500/10 dark:bg-orange-500/20 text-[#ff5500] flex items-center justify-center shrink-0 border border-orange-500/20">
-              <Package size={22} className="text-[#ff5500]" />
+              <Motorcycle
+                size={26}
+                weight="duotone"
+                className="text-[#ff5500]"
+              />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3
-                  id="byol-modal-title"
-                  className="text-lg font-bold text-ink leading-tight"
-                >
-                  Bring Your Own Logistics (BYOL)
-                </h3>
-              </div>
+              <h3
+                id="byol-modal-title"
+                className="text-lg font-bold text-ink leading-tight"
+              >
+                Bring Your Own Logistics (BYOL)
+              </h3>
               <p className="text-xs text-gray-500 dark:text-ink/60 mt-0.5">
-                Send your own dispatch rider or courier to pick up from{" "}
-                {vendorName}
+                Send your own courier to pick up from {vendorName}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close modal"
             className="h-8 w-8 rounded-full flex items-center justify-center text-gray-400 hover:text-ink hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
@@ -151,224 +325,250 @@ export function ByolModal({
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="overflow-y-auto space-y-6 pt-5 pr-1 text-sm text-ink flex-1">
-          {/* Trust Banner */}
-          <div className="rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-transparent border border-emerald-500/20 p-3.5 flex items-start gap-3">
-            <ShieldCheck
-              size={20}
-              className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
-            />
-            <div className="text-xs leading-relaxed">
-              <span className="font-bold text-emerald-800 dark:text-emerald-300">
-                Secure Handover Verification
-              </span>
-              <p className="text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
-                Your courier inspects the item, and handover is confirmed once
-                the 6-digit pickup PIN is validated with the vendor.
-              </p>
-            </div>
-          </div>
-
-          {/* 3-Step Handover Visual */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-ink/40">
-              How BYOL Works
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/70 dark:bg-white/2 p-3 space-y-1">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-white font-extrabold text-[10px]">
-                  1
-                </span>
-                <p className="font-bold text-xs text-ink">Choose &amp; Pay</p>
-                <p className="text-[11px] text-gray-500 leading-snug">
-                  Pay securely for your items without paying extra platform
-                  courier fees.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/70 dark:bg-white/2 p-3 space-y-1">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-white font-extrabold text-[10px]">
-                  2
-                </span>
-                <p className="font-bold text-xs text-ink">Get Pickup PIN</p>
-                <p className="text-[11px] text-gray-500 leading-snug">
-                  Receive a secret 6-digit code and seller pickup address.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/70 dark:bg-white/2 p-3 space-y-1">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white font-extrabold text-[10px]">
-                  3
-                </span>
-                <p className="font-bold text-xs text-ink">Courier Handover</p>
-                <p className="text-[11px] text-gray-500 leading-snug">
-                  Rider verifies package and gives code to release it.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Courier Selection Form */}
-          <div className="space-y-3">
-            <label className="text-xs font-bold text-ink block">
-              Select Courier Type
-            </label>
-            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-              {COURIER_TYPES.map((type) => {
-                const Icon = type.icon;
-                const isSelected = courierType === type.id;
-                return (
-                  <button
-                    key={type.id}
-                    type="button"
-                    onClick={() => setCourierType(type.id)}
-                    className={cn(
-                      "flex flex-col text-left p-3 rounded-2xl border transition-all cursor-pointer relative",
-                      isSelected
-                        ? "border-orange-500 bg-orange-50/60 dark:bg-orange-950/20 ring-1 ring-orange-500 shadow-xs"
-                        : "border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20 bg-surface",
-                    )}
-                  >
-                    <div className="flex items-center justify-between w-full mb-1">
-                      <Icon
-                        size={18}
-                        className={
-                          isSelected ? "text-[#ff5500]" : "text-gray-400"
-                        }
-                      />
-                      {isSelected && (
-                        <CheckCircle2
-                          size={15}
-                          className="text-[#ff5500] fill-orange-500/20"
-                        />
-                      )}
-                    </div>
-                    <span className="text-xs font-bold text-ink">
-                      {type.label}
-                    </span>
-                    <span className="text-[10px] text-gray-500 dark:text-ink/60 mt-0.5 line-clamp-1">
-                      {type.desc}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Optional Details */}
-          <div className="space-y-3 pt-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1">
-                  Courier / Rider Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={courierName}
-                  onChange={(e) => setCourierName(e.target.value)}
-                  placeholder="e.g. Ibrahim / Gokada rider"
-                  className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-transparent text-xs text-ink placeholder:text-gray-400 focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1">
-                  Rider Phone Number (Optional)
-                </label>
-                <input
-                  type="tel"
-                  value={riderPhone}
-                  onChange={(e) => setRiderPhone(e.target.value)}
-                  placeholder="e.g. 08012345678"
-                  className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-transparent text-xs text-ink placeholder:text-gray-400 focus:outline-none focus:border-orange-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1">
-                Estimated Pickup Window
-              </label>
-              <div className="relative">
-                <select
-                  value={timeWindow}
-                  onChange={(e) => setTimeWindow(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-surface text-xs text-ink focus:outline-none focus:border-orange-500 cursor-pointer appearance-none"
-                >
-                  {TIME_WINDOWS.map((win) => (
-                    <option key={win} value={win}>
-                      {win}
-                    </option>
-                  ))}
-                </select>
-                <Clock
-                  size={14}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1">
-                Special Handover Instructions for Vendor
-              </label>
-              <textarea
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                rows={2}
-                placeholder="e.g. Rider will arrive with thermal bag, please double-box fragile contents."
-                className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-transparent text-xs text-ink placeholder:text-gray-400 focus:outline-none focus:border-orange-500 resize-none"
-              />
-            </div>
-          </div>
-
-          {/* Code Preview Note */}
-          <div className="rounded-2xl border border-dashed border-gray-200 dark:border-white/15 bg-gray-50/50 dark:bg-white/2 p-3.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <KeyRound size={18} className="text-[#ff5500] shrink-0" />
-              <div>
-                <p className="text-xs font-bold text-ink">
-                  Handover Verification PIN
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  Unique 6-digit code (e.g.{" "}
-                  <span className="font-mono font-bold text-[#ff5500]">
-                    VLT-8429
-                  </span>
-                  ) generated after checkout.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyGuide}
-              className="text-[11px] font-bold text-[#ff5500] hover:text-orange-700 inline-flex items-center gap-1 cursor-pointer shrink-0"
+        <AnimatePresence mode="wait" initial={false}>
+          {kind === null ? (
+            /* ── Step 1: company or personal dispatch ───────────── */
+            <motion.div
+              key="choose"
+              initial={{ opacity: 0, x: -32 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -32 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-y-auto space-y-6 pt-5 pr-1 text-sm text-ink flex-1"
             >
-              <Copy size={12} />
-              <span>{copiedCode ? "Copied!" : "Copy Guide"}</span>
-            </button>
-          </div>
-        </div>
+              <div className="rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-transparent border border-emerald-500/20 p-3.5 flex items-start gap-3">
+                <ShieldCheck
+                  size={20}
+                  className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+                />
+                <div className="text-xs leading-relaxed">
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                    Secure Handover Verification
+                  </span>
+                  <p className="text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+                    Your courier inspects the item, and handover is confirmed
+                    once the 6-digit pickup PIN is validated with the vendor.
+                  </p>
+                </div>
+              </div>
 
-        {/* Bottom Action Footer */}
-        <div className="pt-4 mt-2 border-t border-gray-100 dark:border-white/5 flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-600 dark:text-ink/80 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer text-center"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#ff5500] hover:bg-orange-600 active:scale-95 text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
-          >
-            <span>Confirm BYOL Logistics</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-ink">
+                  Who will deliver your order?
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {COURIER_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    // A personal rider is only for the vendor's own state.
+                    const blocked =
+                      option.id === "velte"
+                        ? !deliveryState || !vendorId
+                        : option.id === "personal" &&
+                          (!deliveryState || !check || !check.personalRider);
+                    const blockedReason = !deliveryState
+                      ? "Choose the state this is going to first."
+                      : option.id === "velte"
+                        ? "We can't look up delivery companies for this listing."
+                        : (check?.reason ?? "Checking…");
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        disabled={blocked}
+                        onClick={() => setKind(option.id)}
+                        className={cn(
+                          "group relative flex flex-col text-left p-4 rounded-2xl border bg-surface enabled:hover:border-orange-500 enabled:hover:bg-orange-50/50 dark:enabled:hover:bg-orange-950/20 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+                          option.id === "velte"
+                            ? "sm:col-span-2 border-orange-300 bg-orange-50/40 dark:border-orange-500/40 dark:bg-orange-950/10"
+                            : "border-gray-200 dark:border-white/10",
+                        )}
+                      >
+                        {option.id === "velte" && (
+                          <span className="absolute right-3 top-3 rounded-full bg-[#ff5500] px-2 py-0.5 text-[10px] font-black text-white">
+                            Recommended
+                          </span>
+                        )}
+                        <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#ff5500]">
+                          <Icon size={20} />
+                        </span>
+                        <span className="text-sm font-bold text-ink">
+                          {option.label}
+                        </span>
+                        <span className="mt-1 text-[11px] leading-snug text-gray-500 dark:text-ink/60">
+                          {option.desc}
+                        </span>
+                        {blocked ? (
+                          <span className="mt-3 text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-400">
+                            {blockedReason}
+                          </span>
+                        ) : (
+                          <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-[#ff5500]">
+                            Continue
+                            <ArrowRight
+                              size={12}
+                              className="transition-transform group-hover:translate-x-0.5"
+                            />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          ) : kind === "velte" && vendorId ? (
+            /* ── Step 2 (Velte): pick one of our delivery companies ── */
+            <motion.div
+              key="velte"
+              initial={{ opacity: 0, x: 32 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 32 }}
+              transition={{ duration: 0.2 }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <VelteStep
+                vendorId={vendorId}
+                state={deliveryState}
+                onBack={() => setKind(null)}
+                onPick={(option) => {
+                  onConfirmByol?.({
+                    courierKind: "company",
+                    courierName: option.companyName,
+                    courierEmail: null,
+                    courierPhone: null,
+                    logisticsFirmId: option.firmId,
+                  });
+                  toast.success(
+                    `${option.companyName} will deliver this order.`,
+                  );
+                  setKind(null);
+                  onClose();
+                }}
+              />
+            </motion.div>
+          ) : (
+            /* ── Step 2: that kind's own form ───────────────────── */
+            <motion.form
+              key={kind}
+              onSubmit={handleSubmit}
+              noValidate
+              initial={{ opacity: 0, x: 32 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 32 }}
+              transition={{ duration: 0.2 }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="overflow-y-auto space-y-4 pt-5 pr-1 text-sm text-ink flex-1">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setKind(null)}
+                    disabled={submitting}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft size={14} />
+                    Back
+                  </button>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-orange-50 dark:bg-orange-950/40 dark:border-orange-900/40 px-3 py-1 text-xs font-semibold text-orange-600">
+                    {isCompany ? (
+                      <Building2 size={12} />
+                    ) : (
+                      <Motorcycle size={12} weight="bold" />
+                    )}
+                    {isCompany ? "Logistics Company" : "Personal Dispatch"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="byol-name"
+                      className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1"
+                    >
+                      {isCompany ? "Company Name" : "Rider Name"}{" "}
+                      <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="byol-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={100}
+                      autoComplete="off"
+                      placeholder={
+                        isCompany ? "e.g. Fez Delivery" : "e.g. Ibrahim"
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="byol-contact"
+                      className="block text-xs font-semibold text-gray-700 dark:text-ink/80 mb-1"
+                    >
+                      {isCompany ? "Company Email" : "Rider Phone Number"}{" "}
+                      <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="byol-contact"
+                      type={isCompany ? "email" : "tel"}
+                      inputMode={isCompany ? "email" : "tel"}
+                      value={isCompany ? email : phone}
+                      onChange={(e) =>
+                        isCompany
+                          ? setEmail(e.target.value)
+                          : setPhone(e.target.value)
+                      }
+                      maxLength={isCompany ? 160 : 20}
+                      autoComplete="off"
+                      placeholder={
+                        isCompany ? "e.g. hello@fez.ng" : "e.g. 08012345678"
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <p className="flex items-start gap-1.5 text-[11px] leading-snug text-gray-500 dark:text-ink/60">
+                  <Info size={13} className="mt-px shrink-0 text-[#ff5500]" />
+                  <span>
+                    {isCompany
+                      ? "We'll email the company an invitation to register with Velte."
+                      : "We'll let your rider know you've chosen them for this order."}
+                  </span>
+                </p>
+              </div>
+
+              <div className="pt-4 mt-2 border-t border-gray-100 dark:border-white/5 flex flex-col-reverse sm:flex-row gap-2.5 sm:items-center sm:justify-end">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  disabled={submitting}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-600 dark:text-ink/80 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer text-center disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#ff5500] hover:bg-orange-600 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <span>
+                    {submitting
+                      ? isCompany
+                        ? "Sending invite…"
+                        : "Texting rider…"
+                      : isCompany
+                        ? "Invite company"
+                        : "Invite rider"}
+                  </span>
+                  {!submitting && <ArrowRight size={14} />}
+                </button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

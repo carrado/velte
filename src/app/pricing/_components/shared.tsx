@@ -38,7 +38,7 @@ export const BUYER_PREMIUM_FEATURES = [
   "Create buyer requests to vendors",
   "Favourite vendors & Hub social contact",
   "Place or boost Hub adverts & broadcasts",
-  "Onboard, validate & review vendors",
+  "Onboard vendors · leave reviews",
   "Switch to a vendor account · gigs",
 ] as const;
 
@@ -79,7 +79,7 @@ export const BUYER_COMPARE_ROWS: {
   { label: "Hub social contact", free: "—", premium: true },
   { label: "Place / boost Hub adverts", free: "—", premium: true },
   { label: "Broadcast to vendors", free: "—", premium: true },
-  { label: "Onboard & validate vendors", free: "—", premium: true },
+  { label: "Onboard vendors", free: "—", premium: true },
   { label: "Switch to vendor account", free: "—", premium: true },
   { label: "Gigs", free: "—", premium: true },
 ];

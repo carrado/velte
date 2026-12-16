@@ -10,6 +10,7 @@ import {
   fetchVendorBuyerRequest,
   fetchVendorBuyerRequests,
 } from "@/services/vendorBuyerRequests";
+import { isPublicProductSlug } from "@/lib/publicProductSlug";
 import { queryKeys } from "@/lib/query-keys";
 import {
   fetchBuyerSponsoredAdverts,
@@ -23,6 +24,12 @@ import {
   fetchHubVendors,
   fetchMyBuyerGigs,
 } from "@/services/hub";
+import {
+  fetchGigDetails,
+  fetchJob,
+  fetchMyJobs,
+  fetchPostedGigs,
+} from "@/services/opportunities";
 import { getErrorMessage } from "@/lib/error-message";
 import { useBuyerStore } from "@/store/buyerStore";
 import { useUserStore } from "@/store/userStore";
@@ -44,6 +51,18 @@ export function getRouteKey(href: string): string {
 
 export function getPrefetchTasks(routeKey: string): PrefetchTask[] {
   // Dynamic routes first — the static switch below can't match these.
+
+  // Public product page (`/{slug}`) — same query key as PublicProductPageClient
+  // and prefetch-routes-hub, so Hub/store/dashboard clicks land from cache.
+  if (!routeKey.includes("/") && isPublicProductSlug(routeKey)) {
+    return [
+      {
+        queryKey: queryKeys.store.productBySlug(routeKey),
+        queryFn: () => storeApi.getPublicProductBySlug(routeKey),
+      },
+    ];
+  }
+
   // View/edit listing (/{userId}/products/{productId}[/edit]): prefetch the
   // listing itself plus the retail categories its label resolution needs, so
   // the progress bar runs on the PREVIOUS page until the data is in cache
@@ -80,6 +99,37 @@ export function getPrefetchTasks(routeKey: string): PrefetchTask[] {
       {
         queryKey: queryKeys.wallet.detail,
         queryFn: walletApi.getWallet,
+      },
+    ];
+  }
+
+  // One gig detail (gigs-jobs/gigs/:id or opportunities/gigs/:id)
+  const gigDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/gigs\/([^/]+)$/,
+  );
+  if (gigDetailMatch) {
+    const gigId = gigDetailMatch[1];
+    return [
+      {
+        queryKey: queryKeys.opportunities.gigDetail(gigId),
+        queryFn: () => fetchGigDetails(gigId),
+      },
+    ];
+  }
+
+  const jobDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/jobs\/([^/]+)$/,
+  );
+  if (jobDetailMatch) {
+    const jobId = jobDetailMatch[1];
+    const buyerOnly =
+      Boolean(useBuyerStore.getState().buyer) && !useUserStore.getState().user;
+    return [
+      {
+        queryKey: buyerOnly
+          ? queryKeys.opportunities.openJob(jobId)
+          : queryKeys.opportunities.jobDetail(jobId),
+        queryFn: () => fetchJob(jobId),
       },
     ];
   }
@@ -126,6 +176,18 @@ export function getPrefetchTasks(routeKey: string): PrefetchTask[] {
         {
           queryKey: queryKeys.referrals.mine,
           queryFn: fetchMyReferrals,
+        },
+      ];
+    case "gigs-jobs":
+    case "opportunities":
+      return [
+        {
+          queryKey: queryKeys.opportunities.gigs,
+          queryFn: fetchPostedGigs,
+        },
+        {
+          queryKey: queryKeys.opportunities.jobs,
+          queryFn: fetchMyJobs,
         },
       ];
     case "buyer-requests":
@@ -251,18 +313,6 @@ export function getPrefetchTasks(routeKey: string): PrefetchTask[] {
         {
           queryKey: queryKeys.hub.buyerAdverts,
           queryFn: fetchBuyerSponsoredAdverts,
-        },
-      ];
-    case "hub/gigs":
-      return [
-        {
-          queryKey: queryKeys.hub.gigs.explore("all", "", "all"),
-          queryFn: () =>
-            fetchHubGigs({ workMode: "all", search: "", category: "all" }),
-        },
-        {
-          queryKey: queryKeys.hub.gigs.mine,
-          queryFn: fetchMyBuyerGigs,
         },
       ];
     default:

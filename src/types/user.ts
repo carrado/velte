@@ -1,3 +1,5 @@
+import type { PayoutAccount } from "./payout";
+
 export interface UserCompany {
   name?: string;
   location?: string;
@@ -45,6 +47,10 @@ export interface User {
    * only accepts the false transition). */
   onboarding?: boolean;
   tier?: string;
+  /** The saved payout account, masked, as carried by the session payload.
+   *  `null` = checked, none on file. `undefined` = not known (a response that
+   *  did not carry it), which must never be read as "none". */
+  payout?: PayoutAccount | null;
   subscription?: {
     plan?: string;
     status?: string;

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";
 import { useUserStore } from "@/store/userStore";
 import { getInitial } from "@/lib/initials";
-import { CreditCardIcon, FeedIcon } from "@/components/icons";
+import { BriefcaseIcon, CreditCardIcon } from "@/components/icons";
 import {
   EnterpriseAvatarBadge,
   EnterpriseBadge,
@@ -17,7 +17,9 @@ import {
 } from "@/hooks/usePendingBuyerRequests";
 import type { NavItem, NavSection } from "@/types/common";
 import {
+  ClipboardListIcon,
   GiftIcon,
+  ShoppingCartIcon,
   ListIcon,
   MessageSquareIcon,
   PlusCircleIcon,
@@ -96,10 +98,10 @@ export default function Sidebar() {
           id: "store-nav",
         },
         {
-          label: "Vendors Hub",
-          icon: <FeedIcon size={16} />,
-          href: "hub",
-          id: "hub-nav",
+          label: "Gigs & Jobs",
+          icon: <BriefcaseIcon size={16} />,
+          href: "gigs-jobs",
+          id: "gigs-jobs-nav",
         },
         {
           label: "Buyer Requests",
@@ -113,6 +115,25 @@ export default function Sidebar() {
           icon: <TruckIcon size={16} />,
           href: "orders",
           id: "orders-nav",
+        },
+      ],
+    },
+    {
+      // A vendor is often a buyer too. These are the requests and plans they
+      // POST themselves; requests sent TO their store stay under Storefront.
+      title: "Shopping",
+      items: [
+        {
+          label: "My Requests",
+          icon: <ClipboardListIcon size={16} />,
+          href: "requests",
+          id: "my-requests-nav",
+        },
+        {
+          label: "Shopping Plans",
+          icon: <ShoppingCartIcon size={16} />,
+          href: "shopping-plan",
+          id: "shopping-plans-nav",
         },
       ],
     },

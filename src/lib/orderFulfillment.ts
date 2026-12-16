@@ -28,14 +28,17 @@ export function displayNgPhone(raw: string): string {
   return `0${normalized.slice(3)}`;
 }
 
-export function fulfillmentReady(input: OrderFulfillmentInput): boolean {
+/** `pickup`: the buyer collects in person, so there is no address to take. */
+export function fulfillmentReady(
+  input: OrderFulfillmentInput,
+  { pickup = false }: { pickup?: boolean } = {},
+): boolean {
   const name = input.name.trim();
   const address = input.address.trim();
   return (
     name.length >= 2 &&
     name.length <= 80 &&
-    address.length >= 8 &&
-    address.length <= 300 &&
+    (pickup || (address.length >= 8 && address.length <= 300)) &&
     Boolean(normalizeNgMobile(input.phone))
   );
 }

@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { ApiError } from "@/lib/api-client";
 import { cartApi } from "@/services/cart";
 import { queryKeys } from "@/lib/query-keys";
 import { useCartStore } from "@/store/cartStore";
@@ -17,6 +18,8 @@ import {
 import { fmt } from "@/lib/product-price";
 import { modalScrimClass } from "@/lib/modalScrim";
 import { fulfillmentReady } from "@/lib/orderFulfillment";
+import { useDeliveryCheck } from "@/hooks/useDeliveryCheck";
+import { DeliveryStateSelect } from "@/components/products/DeliveryStateSelect";
 
 function koboToNaira(kobo: number) {
   return kobo / 100;
@@ -62,6 +65,32 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
   const setQuantity = useCartStore((s) => s.setQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
   const clear = useCartStore((s) => s.clear);
+  const byol = useCartStore((s) => s.byol);
+  const setByol = useCartStore((s) => s.setByol);
+  const deliveryState = useCartStore((s) => s.deliveryState);
+  const setDeliveryState = useCartStore((s) => s.setDeliveryState);
+  // Collecting it yourself has no address; your own rider or a pickup is only
+  // allowed inside the vendor's state, so those need the state and a check.
+  const isSelf = byol?.courierKind === "self";
+  // A Velte delivery company: priced by distance, so it needs the state and
+  // the address, and coverage is checked by the quote rather than here.
+  const firmId =
+    byol?.courierKind === "company" ? (byol.logisticsFirmId ?? null) : null;
+  const isFirm = Boolean(firmId);
+  const needsState = byol?.courierKind === "personal" || isSelf || isFirm;
+  const { check: deliveryCheck } = useDeliveryCheck(
+    needsState && !isFirm ? (items[0]?.productId ?? null) : null,
+    deliveryState,
+  );
+  const ownLogisticsAllowed = !needsState
+    ? true
+    : isFirm
+      ? Boolean(deliveryState)
+      : Boolean(
+          deliveryState &&
+          deliveryCheck &&
+          (isSelf ? deliveryCheck.pickup : deliveryCheck.personalRider),
+        );
   const [name, setName] = useState(buyer?.name ?? "");
   const [phone, setPhone] = useState(buyer?.phone ?? "");
   const [address, setAddress] = useState("");
@@ -74,24 +103,54 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- name/phone are the fields we are filling
   }, [buyer?.name, buyer?.phone]);
 
-  const deliveryReady = fulfillmentReady({ name, phone, address });
+  const deliveryReady =
+    fulfillmentReady({ name, phone, address }, { pickup: isSelf }) &&
+    ownLogisticsAllowed;
 
   const fingerprint = items
     .map((item) => `${item.productId}:${item.quantity}`)
     .join(",");
 
-  const { data: quote, isFetching } = useQuery({
-    queryKey: queryKeys.cart.quote(vendorId ?? "", fingerprint),
+  // The address is geocoded server-side for a delivery company's price, so it
+  // is only sent once the buyer stops typing — and the price is not trusted
+  // (the Pay button waits) until the quote has caught up with what's typed.
+  const [settledAddress, setSettledAddress] = useState(address);
+  useEffect(() => {
+    const id = setTimeout(() => setSettledAddress(address), 700);
+    return () => clearTimeout(id);
+  }, [address]);
+  const priceStale = isFirm && address.trim() !== settledAddress.trim();
+
+  const {
+    data: quote,
+    isFetching,
+    error: quoteError,
+    refetch: refetchQuote,
+  } = useQuery({
+    queryKey: queryKeys.cart.quote(
+      vendorId ?? "",
+      isFirm
+        ? `${fingerprint}|${firmId}|${deliveryState}|${settledAddress.trim()}`
+        : fingerprint,
+    ),
     queryFn: () =>
       cartApi.quote({
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
         })),
+        byol: isFirm ? byol : null,
+        fulfillment: isFirm
+          ? { state: deliveryState, address: settledAddress.trim() || null }
+          : undefined,
       }),
-    enabled: Boolean(buyer && items.length > 0),
+    enabled: Boolean(
+      buyer && items.length > 0 && (!isFirm || Boolean(deliveryState)),
+    ),
+    placeholderData: isFirm ? keepPreviousData : undefined,
     retry: false,
   });
+  const deliveryFeeKobo = isFirm ? (quote?.deliveryFeeKobo ?? 0) : 0;
 
   const checkout = useMutation({
     mutationFn: () =>
@@ -103,8 +162,11 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
         fulfillment: {
           name: name.trim(),
           phone: phone.trim(),
-          address: address.trim(),
+          address: isSelf ? null : address.trim(),
+          state: deliveryState || null,
         },
+        byol,
+        expectedDeliveryFeeKobo: isFirm ? deliveryFeeKobo : undefined,
         promoterBuyerId: useCartStore.getState().promoterBuyerId,
         advertId: useCartStore.getState().advertId,
       }),
@@ -112,6 +174,10 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
       window.location.href = result.authorizationUrl;
     },
     onError: (error: unknown) => {
+      // The delivery price moved between the quote and the click: show the
+      // new total rather than charging an amount the buyer never saw.
+      if (error instanceof ApiError && error.status === 409)
+        void refetchQuote();
       toast.error(
         error instanceof Error ? error.message : "Couldn't start checkout.",
       );
@@ -216,11 +282,74 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
               ))}
+              {byol && (
+                <div className="rounded-xl border border-orange-200 bg-orange-50/60 px-3.5 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900">
+                        Your own courier
+                      </p>
+                      <p className="mt-0.5 text-xs text-gray-600">
+                        {isSelf
+                          ? "You collect it in person"
+                          : `${byol.courierName} · ${
+                              isFirm
+                                ? "Velte delivery partner"
+                                : byol.courierKind === "company"
+                                  ? "Logistics company"
+                                  : "Personal rider"
+                            }`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setByol(null)}
+                      className="shrink-0 text-xs font-semibold text-gray-500 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                    {isSelf
+                      ? "After you pay, you get a 6-digit pickup PIN and the vendor's pickup address once they accept. Show the PIN when you collect."
+                      : isFirm
+                        ? "After you pay, the company is asked to take the job. You track it on your orders page and read them a 6-digit delivery code at your door. They're paid only once you've received it."
+                        : "After you pay, you get a 6-digit pickup PIN. Give it to your courier. The vendor hands the order over only when the courier says it."}
+                  </p>
+                  {isFirm && quoteError && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800">
+                      {quoteError instanceof Error
+                        ? quoteError.message
+                        : "That company can't deliver this order."}{" "}
+                      Remove it and choose another.
+                    </p>
+                  )}
+                </div>
+              )}
               {buyer && (
                 <div className="space-y-3 pt-2 border-t border-gray-100">
                   <p className="text-sm font-semibold text-gray-900">
-                    Delivery details
+                    {isSelf ? "Your details" : "Delivery details"}
                   </p>
+                  {needsState && (
+                    <div>
+                      <span className="text-xs font-medium text-gray-500">
+                        State
+                      </span>
+                      <DeliveryStateSelect
+                        value={deliveryState}
+                        onChange={setDeliveryState}
+                        className="mt-1 h-auto py-2.5 text-sm"
+                      />
+                      {deliveryState &&
+                        deliveryCheck &&
+                        !ownLogisticsAllowed && (
+                          <p className="mt-1.5 text-xs text-amber-700">
+                            {deliveryCheck.reason}
+                          </p>
+                        )}
+                    </div>
+                  )}
                   <label className="block">
                     <span className="text-xs font-medium text-gray-500">
                       Name
@@ -248,20 +377,22 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
                       className="mt-1 w-full rounded-xl border border-gray-200 bg-surface px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-orange-400"
                     />
                   </label>
-                  <label className="block">
-                    <span className="text-xs font-medium text-gray-500">
-                      Address
-                    </span>
-                    <textarea
-                      autoComplete="street-address"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      maxLength={300}
-                      rows={3}
-                      placeholder="Street, area, landmark — e.g. 12 Independence Layout, Enugu, opposite Shoprite"
-                      className="mt-1 w-full resize-none rounded-xl border border-gray-200 bg-surface px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-orange-400"
-                    />
-                  </label>
+                  {!isSelf && (
+                    <label className="block">
+                      <span className="text-xs font-medium text-gray-500">
+                        Address
+                      </span>
+                      <textarea
+                        autoComplete="street-address"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        maxLength={300}
+                        rows={3}
+                        placeholder="Street, area, landmark — e.g. 12 Independence Layout, Enugu, opposite Shoprite"
+                        className="mt-1 w-full resize-none rounded-xl border border-gray-200 bg-surface px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-orange-400"
+                      />
+                    </label>
+                  )}
                 </div>
               )}
             </>
@@ -279,6 +410,28 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
                 )}
               </span>
             </div>
+            {isFirm && (
+              <div className="flex justify-between text-sm text-gray-600">
+                <span className="min-w-0 pr-3">
+                  Delivery
+                  {quote?.delivery && (
+                    <span className="block truncate text-xs text-gray-400">
+                      {quote.delivery.companyName}
+                      {quote.delivery.estimated
+                        ? " · estimate until you add your address"
+                        : ""}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0">
+                  {quote
+                    ? fmt(koboToNaira(deliveryFeeKobo), "₦")
+                    : isFetching
+                      ? "…"
+                      : "—"}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-sm text-gray-600">
               <span>Service fee</span>
               <span>
@@ -305,14 +458,22 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => checkout.mutate()}
-                disabled={checkout.isPending || !quote || !deliveryReady}
+                disabled={
+                  checkout.isPending ||
+                  !quote ||
+                  !deliveryReady ||
+                  priceStale ||
+                  (isFirm && isFetching)
+                }
                 className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold"
               >
                 {checkout.isPending
                   ? "Starting checkout…"
                   : deliveryReady
                     ? "Pay now"
-                    : "Add delivery details"}
+                    : needsState && !deliveryState
+                      ? "Choose your state"
+                      : "Add delivery details"}
               </button>
             ) : (
               <p className="text-sm text-amber-700 bg-amber-50 rounded-xl px-4 py-3">

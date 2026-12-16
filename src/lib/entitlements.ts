@@ -30,7 +30,6 @@ export type Capability =
   | "create_request"
   | "switch_to_vendor"
   | "onboard_vendors"
-  | "validate_vendor"
   | "review_vendor"
   | "review_product"
   | "gigs"
@@ -71,7 +70,6 @@ export const CAPABILITIES: Record<Capability, readonly Tier[]> = {
   create_request: ["buyer_premium", "vendor_enterprise"],
   switch_to_vendor: ["buyer_premium"],
   onboard_vendors: ["buyer_premium"],
-  validate_vendor: ["buyer_premium"],
   // Order-backed reviews — any signed-up buyer who completed the order.
   review_vendor: BUYERS,
   review_product: BUYERS,

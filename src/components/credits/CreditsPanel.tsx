@@ -116,9 +116,10 @@ export function CreditsPanel({
         allowance={allowance}
       />
 
-      {/* Directly under the balance, because that is the number someone is
-          looking at when a way to top it up for free is worth offering. */}
-      <ReferralCard code={referralCode} />
+      {/* On desktop: referral card directly under the balance. On mobile: moved below top-up. */}
+      <div className="hidden md:block">
+        <ReferralCard code={referralCode} />
+      </div>
 
       {/* A vendor's credits are EARNED, not granted for signing up, and
           saying so turns the balance into a reason to finish their catalogue
@@ -299,6 +300,11 @@ export function CreditsPanel({
               expire, and there is no recurring charge — nothing renews unless
               you buy again.
             </p>
+          </div>
+
+          {/* On mobile: referral card at the bottom, after top-up. */}
+          <div className="md:hidden">
+            <ReferralCard code={referralCode} />
           </div>
         </>
       )}

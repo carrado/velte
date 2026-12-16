@@ -1,18 +1,8 @@
-import type { Metadata } from "next";
+﻿import { legacyRedirect } from "@/lib/server/legacyRedirect";
 
-import { RequestsPage } from "@/components/chat/RequestsPage";
-
-// Under /chat because a request only ever comes out of a conversation, so
-// reading how it went shouldn't feel like leaving one. Inherits the chat
-// shell — the same header and sidebar.
-export const metadata: Metadata = {
-  title: "Your requests · Velte",
-  description:
-    "Requests Velte sent to businesses on your behalf, and who accepted.",
-  // One buyer's own requests — nothing here is public or indexable.
-  robots: { index: false, follow: false },
-};
-
-export default function Page() {
-  return <RequestsPage />;
+// Moved out of the /chat shell (2026-12-03) - kept so old links still land.
+export default async function Page(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return legacyRedirect("/requests", props.searchParams);
 }

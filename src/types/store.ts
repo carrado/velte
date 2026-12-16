@@ -264,13 +264,16 @@ export interface PublicProductDetail {
     vendorId: string;
     avatar: string | null;
     verified: boolean;
+    tier?: string;
+    isEnterprise?: boolean;
+    enterprise?: boolean;
     /** Structured address parts — UI shows these only, never area/street. */
     state: string | null;
     country: string | null;
     locationLabel: string | null;
     ratingAvg: number | null;
     ratingCount: number;
-    /** Null unless viewer is Buyer Premium (hub_social_contact). */
+    /** Null unless viewer is Buyer Premium (hub_social_contact) and vendor is Enterprise. */
     whatsapp: string | null;
   };
   reviews: {

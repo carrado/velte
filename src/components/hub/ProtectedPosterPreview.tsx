@@ -77,7 +77,13 @@ async function flushBatchQueue() {
 
 export function extractMediaRef(src: string): string | null {
   if (!src) return null;
-  const s = src.trim();
+  let s = src.trim();
+
+  // Strip any /hub/ prefix that might have been accidentally prepended to tokens
+  if (s.startsWith("/hub/") && !s.includes(".")) {
+    s = s.replace(/^\/hub\//, "");
+  }
+
   if (s.startsWith("data:") || s.startsWith("blob:")) return null;
 
   // Cloudinary direct URL (uploaded by user)

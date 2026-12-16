@@ -65,7 +65,7 @@ export function BuyerRequestOfferWidget({
           </p>
           <button
             type="button"
-            onClick={() => navigate("/chat/requests")}
+            onClick={() => navigate("/requests")}
             className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-orange-600 transition-colors hover:text-orange-700"
           >
             View your requests

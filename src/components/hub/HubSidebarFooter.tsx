@@ -5,7 +5,7 @@ export function HubSidebarFooter({ className }: { className?: string }) {
   return (
     <footer
       className={cn(
-        "px-2 py-3 text-[11px] text-gray-400 space-y-1.5 leading-relaxed select-none text-center lg:text-left",
+        "hidden lg:block px-2 py-3 text-[11px] text-gray-400 space-y-1.5 leading-relaxed select-none text-center lg:text-left",
         className,
       )}
     >

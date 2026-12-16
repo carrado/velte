@@ -67,7 +67,7 @@ export default function Header({
       // back-press away (and vulnerable to the browser's bfcache serving it
       // without ever hitting the server/middleware again). replace() drops
       // that entry from history entirely.
-      window.location.replace(isStandalone ? "/welcome" : "/");
+      window.location.replace(isStandalone ? "/auth/login" : "/");
     },
     onError: (error: unknown) => {
       const message = error instanceof Error ? error.message : "Logout failed";
@@ -115,7 +115,7 @@ export default function Header({
         <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5">
           <Link
             href="/hub"
-            className="inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap"
+            className="hidden md:inline-flex shrink-0 items-center justify-center gap-2 h-9 w-9 md:w-auto md:px-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-ink/80 transition-colors whitespace-nowrap"
             aria-label="Vendor's Hub"
             title="Vendor's Hub"
           >

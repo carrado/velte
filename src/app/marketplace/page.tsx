@@ -3,6 +3,7 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import { MarketplaceTabs } from "@/components/marketplace/MarketplaceTabs";
 import { getMarketplaceBrowse, getVendorsBrowse } from "@/lib/server/store";
+import { getViewerKind } from "@/lib/server/viewer";
 
 // The full buyer-facing catalog — unlike the "/" homepage's
 // MarketplacePreview (a capped, rotating 12-item teaser), this shows every
@@ -20,13 +21,14 @@ export const metadata: Metadata = {
 export default async function MarketplacePage() {
   // Best-effort, in parallel — a backend hiccup shows an empty grid below
   // rather than taking the whole page down (same pattern as "/").
+  const buyer = (await getViewerKind()) === "buyer";
   const [items, vendors] = await Promise.all([
     getMarketplaceBrowse().catch(() => []),
     getVendorsBrowse().catch(() => []),
   ]);
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className={`min-h-screen bg-canvas pb-14 ${buyer ? "" : "md:pb-0"}`}>
       <Navbar />
       {/* Redesigned 2026-08-16 — same textured-grid header treatment /about
           and /join already use (a subtle orange dot-grid, masked to fade out

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ProtectedImage } from "@/components/ProtectedImage";
+import { HubLink } from "@/components/hub/HubLink";
 import {
   SquaresFour,
   ShoppingCart,
@@ -23,7 +24,7 @@ import {
   DeviceMobile,
   FirstAid,
   Wine,
-  Funnel,
+  CaretDown,
   ChatCircleDots,
   Images,
   MapPin,
@@ -37,7 +38,6 @@ import { useCartStore } from "@/store/cartStore";
 import { useBuyerStore } from "@/store/buyerStore";
 import { useUserStore } from "@/store/userStore";
 import { HubLockedModal } from "@/components/hub/HubLockedModal";
-import TabBar from "@/components/TabBar";
 import type { TabItem } from "@/types/common";
 import { fmt } from "@/lib/product-price";
 import { cn, timeAgo } from "@/lib/utils";
@@ -106,6 +106,13 @@ function getSectorIcon(sector: string) {
   return <Tag size={14} weight="duotone" />;
 }
 
+const SORT_OPTIONS = [
+  { id: "popular", label: "Sort by: Most Popular" },
+  { id: "price-low", label: "Price: Low to High" },
+  { id: "price-high", label: "Price: High to Low" },
+  { id: "rating", label: "Top Rated" },
+];
+
 export type StoreNavTab = "products" | "photos" | "locations" | "reviews";
 
 export default function StoreTabs({
@@ -133,6 +140,8 @@ export default function StoreTabs({
 
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
+  const [openMenu, setOpenMenu] = useState<"category" | "sort" | null>(null);
+  const menuRowRef = useRef<HTMLDivElement>(null);
   const [expandedProductIds, setExpandedProductIds] = useState<Set<string>>(
     new Set(),
   );
@@ -149,6 +158,17 @@ export default function StoreTabs({
     }, 5000);
     return () => clearInterval(timer);
   }, [adverts.length]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = (event: MouseEvent) => {
+      if (!menuRowRef.current?.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [openMenu]);
 
   // Auth gate state for unauthenticated viewers
   const [authGateOpen, setAuthGateOpen] = useState(false);
@@ -298,97 +318,168 @@ export default function StoreTabs({
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* ── Main Tab Navigation Bar ───────────────────────────────────── */}
-      <div className="flex items-center overflow-x-auto scrollbar-none pb-1">
-        <TabBar<StoreNavTab>
-          size="lg"
-          tabs={storeTabs}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-        />
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+        {storeTabs.map((tab, index) => {
+          const selected = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.key)}
+              className={cn(
+                "shrink-0 inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                index === 0 && "rounded-l-none sm:rounded-l-sm",
+                selected
+                  ? "bg-[#ff5500] text-white shadow-sm"
+                  : "bg-surface text-gray-600 dark:text-ink/75 border border-gray-200 dark:border-white/10",
+              )}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={cn(
+                    "font-bold",
+                    selected ? "text-white/90" : "text-gray-400",
+                  )}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ── TAB 1: PRODUCTS ───────────────────────────────────────────── */}
       {activeTab === "products" && (
         <div className="space-y-6 sm:space-y-8">
-          {/* Sector Category Filter Badge Strip */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none">
-            {categoryPills.map((cat) => {
-              const isActive = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
+          <div
+            ref={menuRowRef}
+            className="flex items-center justify-between gap-2"
+          >
+            <div className="relative min-w-0">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "category"}
+                onClick={() =>
+                  setOpenMenu((current) =>
+                    current === "category" ? null : "category",
+                  )
+                }
+                className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-gray-200 dark:border-white/10 bg-surface px-3 py-2 text-xs font-semibold text-ink cursor-pointer"
+              >
+                <span className="truncate">
+                  {categoryPills.find((cat) => cat.id === selectedCategory)
+                    ?.label ?? "All Products"}
+                </span>
+                <CaretDown
+                  size={12}
+                  weight="bold"
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-all cursor-pointer border shadow-2xs",
-                    isActive
-                      ? "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-400/30"
-                      : "bg-surface hover:bg-gray-50 dark:hover:bg-white/5 text-gray-600 dark:text-ink/75 border-gray-200/80 dark:border-white/10 hover:text-ink",
+                    "shrink-0 text-gray-400 transition-transform",
+                    openMenu === "category" && "rotate-180",
                   )}
+                />
+              </button>
+              {openMenu === "category" && (
+                <div
+                  role="menu"
+                  className="absolute left-0 top-full z-30 mt-1 w-56 max-w-[70vw] rounded-sm border border-gray-200 dark:border-white/10 bg-surface py-1 shadow-lg"
                 >
-                  <span
-                    className={
-                      isActive
-                        ? "text-orange-600 dark:text-orange-400"
-                        : "text-gray-400"
-                    }
-                  >
-                    {cat.icon}
-                  </span>
-                  <span>{cat.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Header: Title + Count + Category Filter + Sort Dropdown */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <h2 className="text-base sm:text-lg font-semibold text-ink">
-              Store Products{" "}
-              <span className="text-gray-400 font-normal text-sm sm:text-base">
-                ({filteredProducts.length})
-              </span>
-            </h2>
-
-            {/* Controls */}
-            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-              <div className="relative shrink-0">
-                <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                  <Funnel size={13} weight="duotone" />
+                  {categoryPills.map((cat) => {
+                    const active = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setSelectedCategory(cat.id);
+                          setOpenMenu(null);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium cursor-pointer",
+                          active
+                            ? "bg-orange-500/10 text-[#ff5500]"
+                            : "text-ink hover:bg-gray-50 dark:hover:bg-white/5",
+                        )}
+                      >
+                        <span
+                          className={
+                            active ? "text-[#ff5500]" : "text-gray-400"
+                          }
+                        >
+                          {cat.icon}
+                        </span>
+                        <span className="truncate">{cat.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="pl-7 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-white/10 bg-surface text-xs font-medium text-ink cursor-pointer focus:outline-none focus:border-orange-500 shadow-2xs hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
-                  aria-label="Filter by category"
-                >
-                  <option value="all">All Categories</option>
-                  {sectors.map((sec) => (
-                    <option key={sec} value={sec}>
-                      {sec}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              )}
+            </div>
 
-              <div className="relative shrink-0">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="pl-3 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-white/10 bg-surface text-xs font-medium text-ink cursor-pointer focus:outline-none focus:border-orange-500 shadow-2xs hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "sort"}
+                onClick={() =>
+                  setOpenMenu((current) => (current === "sort" ? null : "sort"))
+                }
+                className="inline-flex items-center gap-1.5 rounded-sm border border-gray-200 dark:border-white/10 bg-surface px-3 py-2 text-xs font-semibold text-ink cursor-pointer"
+              >
+                <span>
+                  {SORT_OPTIONS.find((option) => option.id === sortBy)?.label ??
+                    "Sort by"}
+                </span>
+                <CaretDown
+                  size={12}
+                  weight="bold"
+                  className={cn(
+                    "shrink-0 text-gray-400 transition-transform",
+                    openMenu === "sort" && "rotate-180",
+                  )}
+                />
+              </button>
+              {openMenu === "sort" && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-30 mt-1 w-52 rounded-sm border border-gray-200 dark:border-white/10 bg-surface py-1 shadow-lg"
                 >
-                  <option value="popular">Sort by: Most Popular</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
-                </select>
-              </div>
+                  {SORT_OPTIONS.map((option) => {
+                    const active = sortBy === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setSortBy(option.id);
+                          setOpenMenu(null);
+                        }}
+                        className={cn(
+                          "flex w-full items-center px-3 py-2 text-left text-xs font-medium cursor-pointer",
+                          active
+                            ? "bg-orange-500/10 text-[#ff5500]"
+                            : "text-ink hover:bg-gray-50 dark:hover:bg-white/5",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Product Grid */}
           {filteredProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-surface rounded-3xl border border-gray-100 dark:border-white/10 my-4">
+            <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-surface rounded-none sm:rounded-3xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 my-4">
               <div className="w-16 h-16 rounded-2xl bg-orange-500/10 text-[#ff5500] flex items-center justify-center mb-4">
                 <Storefront size={32} weight="duotone" />
               </div>
@@ -423,11 +514,11 @@ export default function StoreTabs({
                 return (
                   <div
                     key={product.id}
-                    className="group rounded-xl border border-gray-100 dark:border-white/10 bg-surface p-3 sm:p-3.5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+                    className="group rounded-none sm:rounded-xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-3 sm:p-3.5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between"
                   >
                     <div>
                       {/* Product Photo */}
-                      <Link
+                      <HubLink
                         href={detailHref}
                         className="relative aspect-[4/3] rounded-lg overflow-hidden bg-neutral-100 dark:bg-white/5 block mb-2.5"
                       >
@@ -436,16 +527,16 @@ export default function StoreTabs({
                           alt={product.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                      </Link>
+                      </HubLink>
 
                       {/* Title */}
-                      <Link
+                      <HubLink
                         href={detailHref}
                         className="font-semibold text-xs sm:text-sm text-ink hover:text-orange-600 transition-colors line-clamp-1 mb-1 block"
                         title={product.name}
                       >
                         {product.name}
-                      </Link>
+                      </HubLink>
 
                       {/* Truncated Description */}
                       {product.description && (
@@ -512,7 +603,7 @@ export default function StoreTabs({
 
           {/* Bottom Showcase (About This Store + Promotional Banner) */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-4 pb-6">
-            <div className="md:col-span-5 rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+            <div className="md:col-span-5 rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2">
                   <Storefront
@@ -556,7 +647,7 @@ export default function StoreTabs({
 
             {/* Right: Promotional Banner */}
             {adverts.length > 0 ? (
-              <div className="md:col-span-7 rounded-2xl bg-gradient-to-r from-[#ff5500] via-orange-500 to-amber-500 text-white relative overflow-hidden shadow-md min-h-[220px] flex flex-col justify-between">
+              <div className="md:col-span-7 rounded-none sm:rounded-2xl bg-gradient-to-r from-[#ff5500] via-orange-500 to-amber-500 text-white relative overflow-hidden shadow-md min-h-[220px] flex flex-col justify-between">
                 {adverts.map((ad, idx) => {
                   const isCurrent = idx === currentAdvertIdx;
                   const productDetailHref = ad.productId
@@ -599,13 +690,13 @@ export default function StoreTabs({
                                 />
                                 <span>Chat Store</span>
                               </Link>
-                              <Link
+                              <HubLink
                                 href={productDetailHref}
                                 className="px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white font-medium text-xs sm:text-sm transition-all inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <span>View Offer</span>
                                 <ArrowRight size={13} weight="bold" />
-                              </Link>
+                              </HubLink>
                             </div>
                           ) : (
                             <Link
@@ -643,7 +734,7 @@ export default function StoreTabs({
                 })}
               </div>
             ) : (
-              <div className="md:col-span-7 rounded-2xl bg-gradient-to-r from-[#ff5500] via-orange-500 to-amber-500 p-6 sm:p-8 text-white relative overflow-hidden flex items-center justify-between shadow-md">
+              <div className="md:col-span-7 rounded-none sm:rounded-2xl bg-gradient-to-r from-[#ff5500] via-orange-500 to-amber-500 p-6 sm:p-8 text-white relative overflow-hidden flex items-center justify-between shadow-md">
                 <div className="relative z-10 max-w-[280px] sm:max-w-xs space-y-3">
                   <h3 className="text-base sm:text-lg lg:text-xl font-bold leading-snug tracking-tight">
                     Order From {storeName} &amp; Enjoy Quality Like Never
@@ -686,7 +777,7 @@ export default function StoreTabs({
       {/* ── TAB 2: STOREFRONT PHOTOS ─────────────────────────────────── */}
       {activeTab === "photos" && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between ">
             <div>
               <h2 className="text-base sm:text-lg font-semibold text-ink">
                 Storefront &amp; Showcase Photos
@@ -702,7 +793,7 @@ export default function StoreTabs({
           </div>
 
           {gallery.length === 0 ? (
-            <div className="text-center py-16 px-4 bg-surface rounded-3xl border border-gray-100 dark:border-white/10">
+            <div className="text-center py-16 px-4 bg-surface rounded-none sm:rounded-3xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10">
               <div className="w-14 h-14 rounded-2xl bg-orange-500/10 text-[#ff5500] flex items-center justify-center mx-auto mb-3">
                 <Images size={28} weight="duotone" />
               </div>
@@ -720,7 +811,7 @@ export default function StoreTabs({
                 <div
                   key={photoUrl + idx}
                   onClick={() => setLightboxImage(photoUrl)}
-                  className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-gray-100 dark:border-white/10 bg-neutral-900 shadow-xs cursor-pointer"
+                  className="group relative aspect-[4/3] rounded-none sm:rounded-2xl overflow-hidden border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-neutral-900 shadow-xs cursor-pointer"
                 >
                   <ProtectedImage
                     src={photoUrl}
@@ -746,7 +837,7 @@ export default function StoreTabs({
       {activeTab === "locations" && (
         <div className="space-y-6">
           {/* Store Type & Identity Card */}
-          <div className="rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs">
+          <div className="rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div
@@ -794,7 +885,7 @@ export default function StoreTabs({
           {/* Primary Address & Multiple Locations Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Primary Address */}
-            <div className="rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-ink">
                   <MapPin
@@ -832,7 +923,7 @@ export default function StoreTabs({
             </div>
 
             {/* Coverage Area & Delivery Logistics */}
-            <div className="rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center gap-2 text-ink">
                 <Truck size={20} weight="duotone" className="text-[#ff5500]" />
                 <h4 className="font-semibold text-sm sm:text-base">
@@ -879,7 +970,7 @@ export default function StoreTabs({
 
           {/* Additional Branch Locations */}
           {locations.length > 0 && (
-            <div className="rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-ink">
                   <Buildings
@@ -930,7 +1021,7 @@ export default function StoreTabs({
       {activeTab === "reviews" && (
         <div className="space-y-6">
           {/* Rating Summary Card */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 rounded-2xl border border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs">
             {/* Score & Stars */}
             <div className="md:col-span-4 flex flex-col items-center justify-center text-center border-b md:border-b-0 md:border-r border-gray-100 dark:border-white/10 pb-5 md:pb-0 md:pr-5">
               <span className="text-4xl sm:text-5xl font-black text-ink tracking-tight">
@@ -999,12 +1090,12 @@ export default function StoreTabs({
 
           {/* Customer Reviews List */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm sm:text-base text-ink">
+            <h3 className="font-semibold text-sm sm:text-base text-ink ">
               Customer Feedback ({reviews.length})
             </h3>
 
             {reviews.length === 0 ? (
-              <div className="text-center py-12 px-4 bg-surface rounded-2xl border border-gray-100 dark:border-white/10">
+              <div className="text-center py-12 px-4 bg-surface rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10">
                 <Star
                   size={32}
                   weight="duotone"
@@ -1023,7 +1114,7 @@ export default function StoreTabs({
                 {reviews.map((rev) => (
                   <div
                     key={rev.id}
-                    className="p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-white/10 bg-surface shadow-xs space-y-3"
+                    className="p-4 sm:p-5 rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-100 dark:border-white/10 bg-surface shadow-xs space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">

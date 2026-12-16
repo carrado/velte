@@ -1,3 +1,5 @@
+import type { PayoutAccount } from "./payout";
+
 // 2026-08-18 — mirrored Buyer.model.js's stripped-down shape: a buyer wasn't
 // an account, just a one-time phone verification.
 //
@@ -46,6 +48,9 @@ export interface Buyer {
    *  later that has to follow a person rather than a cookie needs exactly
    *  this". */
   linkedVendorId: string | null;
+  /** The bank account gig bounties are paid to, masked, as carried by the
+   *  session payload. `null` = checked, none on file. `undefined` = not known. */
+  payout?: PayoutAccount | null;
   tier?: string;
   subscription?: {
     plan?: string;

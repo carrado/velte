@@ -105,6 +105,58 @@ export const ClipboardListIllustration = createIllustration(
   </>,
 );
 
+export const GigTaskIllustration = createIllustration(
+  "GigTaskIllustration",
+  <>
+    <rect fill={ORANGE_SOFT} x="4" y="4.5" width="13.5" height="16" rx="2" />
+    <path
+      fill={INK}
+      d="M8 3.5h5.5a.5.5 0 0 1 .5.5v2H7.5v-2a.5.5 0 0 1 .5-.5Z"
+    />
+    <rect fill={ORANGE} x="6.5" y="9" width="8.5" height="1.8" rx=".9" />
+    <rect fill={ORANGE} x="6.5" y="12.5" width="6.5" height="1.8" rx=".9" />
+    <rect
+      fill={ORANGE_STRONG}
+      x="6.5"
+      y="16"
+      width="4.5"
+      height="1.8"
+      rx=".9"
+    />
+    <circle fill={ORANGE} cx="17.5" cy="16.5" r="4.2" />
+    <path fill={WHITE} d="M17.8 13.8l-2.4 3.2h2l-.6 2.6 2.4-3.2h-2l.6-2.6Z" />
+  </>,
+);
+
+export const BriefcaseIllustration = createIllustration(
+  "BriefcaseIllustration",
+  <>
+    <path
+      fill="none"
+      stroke={INK}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      d="M9 7V5.2a1.2 1.2 0 0 1 1.2-1.2h3.6a1.2 1.2 0 0 1 1.2 1.2V7"
+    />
+    <rect fill={ORANGE_SOFT} x="3" y="7" width="18" height="13.5" rx="2" />
+    <path
+      fill={ORANGE}
+      d="M3 9.5V8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v1.5l-8.5 4a1 1 0 0 1-1 0L3 9.5Z"
+    />
+    <rect fill={ORANGE_STRONG} x="10.5" y="11.8" width="3" height="3" rx=".7" />
+    <circle fill={WHITE} cx="12" cy="13.3" r=".6" />
+    <rect
+      fill={INK}
+      opacity={0.2}
+      x="3"
+      y="18"
+      width="18"
+      height="2.5"
+      rx="1"
+    />
+  </>,
+);
+
 export const UserRoundIllustration = createIllustration(
   "UserRoundIllustration",
   <>

@@ -14,16 +14,6 @@ export async function getPayoutBanks(cookie: string): Promise<PayoutBank[]> {
   return banks;
 }
 
-export async function getPayoutAccount(
-  cookie: string,
-): Promise<PayoutAccount | null> {
-  const { payout } = await backendData<{ payout: PayoutAccount | null }>(
-    "/payouts",
-    { cookie },
-  );
-  return payout;
-}
-
 export async function resolvePayoutAccount(
   payload: SavePayoutAccountPayload,
   cookie: string,

@@ -2,6 +2,8 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import { aiSearchData } from "@/lib/server/aiSearchBackend";
+import { backendData } from "@/lib/server/backend";
+import type { CasualServiceMatch } from "@/types/casualService";
 import { cleanBusinessType, isVagueReference } from "@/lib/productTerm";
 import { resolveSearchLocation } from "@/lib/server/ai/resolveBuyerCoords";
 import { allowsNearbyBusinesses } from "@/lib/server/ai/sectorClarifiers";
@@ -91,6 +93,8 @@ export interface SearchStoresCoreResult {
   matchQuality: MatchQuality;
   externalSuggestions: NearbyBusiness[];
   locationNote?: string;
+  /** Side listings from buyer accounts. Real rows, not invented vendors. */
+  casualServices: CasualServiceMatch[];
 }
 
 /**
@@ -174,6 +178,7 @@ export async function searchStoresCore(
       matchTier: null,
       matchQuality: undefined,
       externalSuggestions: [],
+      casualServices: await loadCasualServices(businessType, location),
     };
   }
 
@@ -274,14 +279,45 @@ export async function searchStoresCore(
         : "No location signal existed for this search at all (no place named, no device location) — these results are ranked purely by relevance across all of Velte, not by distance. Say so honestly rather than implying proximity."
       : undefined;
 
+  const casualServices = await loadCasualServices(
+    businessType,
+    location ?? locationLabel,
+  );
+
   return {
     results,
     furtherResults,
     matchTier,
     matchQuality,
     externalSuggestions: externalSuggestions ?? [],
+    casualServices,
     ...(locationNote ? { locationNote } : {}),
+    ...(casualServices.length
+      ? {
+          casualServicesNote:
+            "casualServices are real individual side listings from the database, not verified businesses. Mention them as individuals. Do not invent a phone number or a business name for them — the card shows how to reach them.",
+        }
+      : {}),
   };
+}
+
+async function loadCasualServices(
+  query: string,
+  location?: string,
+): Promise<CasualServiceMatch[]> {
+  try {
+    const data = await backendData<{ results: CasualServiceMatch[] }>(
+      "/buyer-services/search",
+      {
+        method: "POST",
+        body: { query, location: location || undefined },
+      },
+    );
+    return data.results ?? [];
+  } catch (err) {
+    console.error("[searchStores] casual service search failed:", err);
+    return [];
+  }
 }
 
 /**
@@ -312,7 +348,7 @@ export function searchStoresTool(
 ) {
   return tool({
     description:
-      "Search for a TYPE OF BUSINESS/VENDOR/SHOP, not a specific product — use this when the buyer describes what kind of vendor they want (e.g. 'a phone repair shop', 'an electronics store near me', 'a tailor') rather than naming an item to buy. For a specific product, use searchProducts instead. Returns real vendor storefronts only.",
+      "Search for a TYPE OF BUSINESS/VENDOR/SHOP, not a specific product — use this when the buyer describes what kind of vendor they want (e.g. 'a phone repair shop', 'an electronics store near me', 'a tailor') rather than naming an item to buy. For a specific product, use searchProducts instead. Returns real vendor storefronts, plus casualServices: individual side listings from the database. Never invent either.",
     inputSchema,
     execute: async ({
       businessType,

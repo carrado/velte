@@ -1025,6 +1025,9 @@ export type SearchStreamEvent =
       // Render as its own clearly-labeled "also available further out"
       // section below `stores`, never blended in indistinguishably.
       furtherStores: StoreMatch[];
+      // Individual side listings found alongside a store search. Absent on
+      // turns that never searched for a kind of business.
+      casualServices?: import("@/types/casualService").CasualServiceMatch[];
       // The businessType the model actually searched stores for this turn
       // (e.g. "phone repair shop", "tailor") — null when searchStores wasn't
       // called. Lets a pure vendor/store card (no product attached) send a
@@ -1372,6 +1375,7 @@ export interface StoredSearchTurn {
   weakProducts: VendorMatch[];
   stores: StoreMatch[];
   furtherStores: StoreMatch[];
+  casualServices?: import("@/types/casualService").CasualServiceMatch[];
   storesQuery: string | null;
   productStores: StoreMatch[];
   storeServices: VendorMatch[];

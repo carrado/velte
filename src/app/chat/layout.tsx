@@ -1,4 +1,5 @@
 import { ChatHeader } from "@/components/chat/ChatHeader";
+import { getViewerKind } from "@/lib/server/viewer";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { ReferralCapture } from "@/components/chat/ReferralCapture";
 import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
@@ -39,11 +40,14 @@ const PRE_PAINT_RESUME_CHECK = `try{var p=new URLSearchParams(location.search);i
 // Owns the full-viewport height/scroll boundary that SearchHome.tsx used to
 // own on its own — ChatHeader is `shrink-0`, the content below takes the
 // rest via `flex-1 min-h-0` and owns its own internal scrolling.
-export default function ChatLayout({
+export default async function ChatLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Buyers keep the bottom nav on desktop, so the thread needs the same
+  // clearance there. A vendor's bar is phone-only.
+  const buyer = (await getViewerKind()) === "buyer";
   return (
     // Credits live here as a modal rather than a route (2026-08-31) — the
     // provider wraps the WHOLE shell, header included, because the CTA that
@@ -62,7 +66,9 @@ export default function ChatLayout({
             below its content's intrinsic width, and a long result card would
             push the whole thread sideways instead of scrolling inside its own
             container. */}
-          <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+          <div
+            className={`flex-1 min-w-0 flex flex-col overflow-hidden pb-14 ${buyer ? "" : "md:pb-0"}`}
+          >
             <ChatHeader />
             <div className="flex-1 min-h-0 overflow-hidden">{children}</div>
           </div>

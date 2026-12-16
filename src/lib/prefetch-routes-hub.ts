@@ -17,7 +17,16 @@ import { storeApi } from "@/services/store";
 import { getPrefetchTasks, type PrefetchTask } from "@/lib/prefetch-routes";
 import { fetchNotifications } from "@/services/notifications";
 import { fetchMyRequests } from "@/services/buyerRequests";
+import { fetchMyBuyerReferrals } from "@/services/referrals";
 import { cartApi } from "@/services/cart";
+import { fetchMyCasualServices } from "@/services/casualServices";
+import { fetchShoppingPlans } from "@/services/shoppingPlan";
+import {
+  fetchGigDetails,
+  fetchJob,
+  fetchMyJobs,
+  fetchPostedGigs,
+} from "@/services/opportunities";
 import { useBuyerStore } from "@/store/buyerStore";
 import { useUserStore } from "@/store/userStore";
 
@@ -54,6 +63,67 @@ export function getHubPrefetchTasks(routeKey: string): PrefetchTask[] {
       {
         queryKey: queryKeys.store.productBySlug(routeKey),
         queryFn: () => storeApi.getPublicProductBySlug(routeKey),
+      },
+    ];
+  }
+
+  // /orders, /notifications and /referrals are shared URLs — the vendor
+  // dashboard's pages for a vendor session, the buyer's own for a buyer-only
+  // one — so the cache to warm depends on who is signed in.
+  if (isBuyer && !isVendor) {
+    switch (routeKey) {
+      case "orders":
+        return [
+          {
+            queryKey: queryKeys.cart.buyerOrders,
+            queryFn: cartApi.listOrders,
+          },
+        ];
+      case "notifications":
+        return [{ queryKey: ["notifications"], queryFn: fetchNotifications }];
+      case "referrals":
+        return [
+          {
+            queryKey: queryKeys.referrals.buyerMine,
+            queryFn: fetchMyBuyerReferrals,
+          },
+        ];
+    }
+  }
+
+  // One gig detail (gigs-jobs/gigs/:id or opportunities/gigs/:id)
+  const gigDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/gigs\/([^/]+)$/,
+  );
+  if (gigDetailMatch) {
+    const gigId = gigDetailMatch[1];
+    return [
+      {
+        queryKey: queryKeys.opportunities.gigDetail(gigId),
+        queryFn: () => fetchGigDetails(gigId),
+      },
+    ];
+  }
+
+  // One job (gigs-jobs/jobs/:id). Buyer and vendor read the same endpoint
+  // into different cache keys, matching the page each of them opens.
+  const jobDetailMatch = routeKey.match(
+    /^(?:gigs-jobs|opportunities)\/jobs\/([^/]+)$/,
+  );
+  if (jobDetailMatch) {
+    const jobId = jobDetailMatch[1];
+    if (isBuyer && !isVendor) {
+      return [
+        {
+          queryKey: queryKeys.opportunities.openJob(jobId),
+          queryFn: () => fetchJob(jobId),
+        },
+      ];
+    }
+    return [
+      {
+        queryKey: queryKeys.opportunities.jobDetail(jobId),
+        queryFn: () => fetchJob(jobId),
       },
     ];
   }
@@ -147,23 +217,6 @@ export function getHubPrefetchTasks(routeKey: string): PrefetchTask[] {
         },
       ];
 
-    case "hub/gigs":
-      return [
-        {
-          queryKey: queryKeys.hub.gigs.explore("all", "", "all"),
-          queryFn: () =>
-            fetchHubGigs({ workMode: "all", search: "", category: "all" }),
-        },
-        ...(isBuyer || isVendor
-          ? [
-              {
-                queryKey: queryKeys.hub.gigs.mine,
-                queryFn: fetchMyBuyerGigs,
-              },
-            ]
-          : []),
-      ];
-
     case "chat/requests":
     case "requests":
       if (!isBuyer) return [];
@@ -190,6 +243,63 @@ export function getHubPrefetchTasks(routeKey: string): PrefetchTask[] {
           queryFn: cartApi.listOrders,
         },
       ];
+
+    case "chat/referrals":
+      if (!isBuyer) return [];
+      return [
+        {
+          queryKey: queryKeys.referrals.buyerMine,
+          queryFn: fetchMyBuyerReferrals,
+        },
+      ];
+
+    case "shopping-plan":
+      if (!isBuyer && !isVendor) return [];
+      return [
+        {
+          queryKey: ["shopping-plan", "mine"],
+          queryFn: fetchShoppingPlans,
+        },
+      ];
+
+    case "services":
+      if (!isBuyer) return [];
+      return [
+        {
+          queryKey: queryKeys.casualServices.mine,
+          queryFn: fetchMyCasualServices,
+        },
+      ];
+
+    case "gigs-jobs":
+    case "opportunities":
+      if (isBuyer && !isVendor) {
+        return [
+          {
+            queryKey: queryKeys.hub.gigs.explore("all", "", "all"),
+            queryFn: () =>
+              fetchHubGigs({ workMode: "all", search: "", category: "all" }),
+          },
+          {
+            queryKey: queryKeys.hub.gigs.mine,
+            queryFn: fetchMyBuyerGigs,
+          },
+        ];
+      }
+      if (!isVendor) return [];
+      return [
+        {
+          queryKey: queryKeys.opportunities.gigs,
+          queryFn: fetchPostedGigs,
+        },
+        {
+          queryKey: queryKeys.opportunities.jobs,
+          queryFn: fetchMyJobs,
+        },
+      ];
+
+    case "pricing":
+      return [];
 
     default:
       return getPrefetchTasks(routeKey);

@@ -24,8 +24,11 @@ export interface HubWsClientMessage {
     | "LISTING_UPDATED"
     | "LISTING_REMOVED"
     | "HUB_DATA_CHANGED"
+    | "ENTITY_CHANGED"
     | "TRACK_ADVERT";
   now?: number;
+  entity?: "gig" | "order";
+  entityId?: string;
   items?: HubTimelineItem[];
   knownListingIds?: string[];
   productId?: string;

@@ -14,6 +14,7 @@ function CartCallbackContent() {
     "verifying",
   );
   const [message, setMessage] = useState("");
+  const [hasPin, setHasPin] = useState(false);
 
   useEffect(() => {
     const reference =
@@ -26,10 +27,15 @@ function CartCallbackContent() {
 
     (async () => {
       try {
-        await cartApi.verify(reference);
+        const order = await cartApi.verify(reference);
+        setHasPin(Boolean(order.pickupPin));
         clear();
         setState("success");
-        setTimeout(() => router.replace("/chat/orders"), 1400);
+        // A BYOL order needs its PIN read, so give that a little longer.
+        setTimeout(
+          () => router.replace("/orders"),
+          order.pickupPin ? 2600 : 1400,
+        );
       } catch (err) {
         setState("failed");
         setMessage(
@@ -65,6 +71,11 @@ function CartCallbackContent() {
             <p className="mt-2 text-sm text-gray-500">
               We&apos;re holding the payment until the vendor confirms.
             </p>
+            {hasPin && (
+              <p className="mt-2 text-sm font-medium text-gray-700">
+                Your courier pickup PIN is on your Orders page next.
+              </p>
+            )}
           </>
         )}
         {state === "failed" && (

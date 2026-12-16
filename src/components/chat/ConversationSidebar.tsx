@@ -16,25 +16,20 @@ import { CreditsSidebarMeter } from "@/components/credits/CreditsSidebarMeter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutConfirmModal } from "@/components/chat/LogoutConfirmModal";
 import { DeleteConversationModal } from "@/components/chat/DeleteConversationModal";
-import { fetchNotifications } from "@/services/notifications";
-import { fetchMyRequests } from "@/services/buyerRequests";
 import { Avatar } from "@/components/Avatar";
 import {
-  BellIcon,
-  ClipboardListIcon,
   CloseIcon,
+  FeedIcon,
   LogOutIcon,
   MenuIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
-  ShoppingCartIcon,
-  TruckIcon,
   TrashIcon,
 } from "@/components/icons/hero";
 // The sign-in prompt's own illustration stays on the original duotone set,
 // per explicit request — every icon on this page moved to Heroicons except
 // this one.
-import { FeedIcon, MessageSquareIllustration } from "@/components/icons";
+import { MessageSquareIllustration } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { getInitial } from "@/lib/initials";
 import type { SearchConversationList } from "@/types/search";
@@ -72,8 +67,16 @@ const SIDEBAR_WIDTH = 280;
 // a menu row this size already had headroom, and enlarging the icons made
 // them the thing a thumb actually aims for instead of an afterthought beside
 // the label.
-const MENU_ROW_CLASS =
-  "flex w-full items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-200/50 hover:text-ink";
+//
+// The font size is `text-dash-body`, and these classes are joined with a plain
+// template rather than `cn()`: tailwind-merge doesn't know the custom
+// `dash-*` sizes are font sizes, reads them as text COLORS, and drops them
+// whenever a real color class follows. Keep it out of cn().
+const MENU_ROW_BASE =
+  "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-dash-body font-medium transition-colors cursor-pointer";
+const MENU_ROW_IDLE =
+  "border-transparent text-gray-600 hover:bg-gray-200/50 hover:text-ink";
+const MENU_ROW_ACTIVE = "border-gray-200 bg-surface text-ink";
 
 function MenuLink({
   href,
@@ -112,11 +115,7 @@ function MenuLink({
         navigate(href);
       }}
       aria-current={active ? "page" : undefined}
-      className={cn(
-        MENU_ROW_CLASS,
-        "cursor-pointer",
-        active && "border-gray-200 bg-surface text-ink",
-      )}
+      className={`${MENU_ROW_BASE} ${active ? MENU_ROW_ACTIVE : MENU_ROW_IDLE}`}
     >
       {icon}
       <span>{label}</span>
@@ -194,11 +193,10 @@ export function ConversationSidebar() {
   // in as a vendor and simply hasn't started a chat yet.
   const vendor = useUserStore((s) => s.user);
   // Either identity counts as "signed in" for the parts of this sidebar
-  // that aren't buyer-specific (the Menu heading, the Notifications row —
-  // notificationSession() on the backend already resolves either cookie —
-  // and the account footer). Buyer-owned surfaces (conversations, Your
-  // requests) still gate on `buyer` alone below, since those collections
-  // are keyed to a Buyer document a vendor-only session has no claim on.
+  // that aren't buyer-specific (the Menu heading and the account footer).
+  // Buyer-owned surfaces (conversations, Your requests) still gate on
+  // `buyer` alone below, since those collections are keyed to a Buyer
+  // document a vendor-only session has no claim on.
   //
   // VENDOR preferred when both exist (2026-09-22, reversed — was `buyer ??
   // vendor`). Found live: the header (ChatHeader.tsx) already renders
@@ -233,52 +231,6 @@ export function ConversationSidebar() {
       buyerApi.get<SearchConversationList>("/api/search/conversations"),
     enabled: Boolean(identity),
     staleTime: 30_000,
-  });
-
-  // The unread badge on the Notifications row (2026-09-05).
-  //
-  // Its own query rather than a field on the conversations one above: the two
-  // answer different questions, change on different schedules, and a
-  // notification arriving should not invalidate a conversation list.
-  //
-  // `refetchInterval` because a notification (a vendor accepting a buyer
-  // request, say) fires from a SWEEP, not from anything this browser did —
-  // nothing in the page would otherwise know one had appeared until the
-  // next full reload. A minute is slow enough to be free and quick enough
-  // that the badge isn't stale by the time someone looks at the menu.
-  //
-  // Shares the ["notifications"] key with the page itself, so opening it and
-  // marking things read updates this badge with no extra request.
-  const { data: notificationData } = useQuery({
-    queryKey: ["notifications"],
-    queryFn: fetchNotifications,
-    // Either identity, not just `buyer` — /api/notifications resolves
-    // whichever cookie is present (notificationSession() on the backend),
-    // so a vendor with no linked buyer still has real notifications to show.
-    enabled: Boolean(identity),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-  });
-  const unreadCount = notificationData?.unreadCount ?? 0;
-
-  // The offers bubble on the Your requests row (2026-09-24): every business
-  // that accepted one of this buyer's STILL-OPEN requests. Closed ones drop
-  // out, since there is nothing left to act on — the status is already aged
-  // server-side, so a lapsed request reads "expired" before the sweep runs.
-  //
-  // Same key and fetch as RequestsPage, so opening the page and this badge
-  // share one cache entry. Polled for the same reason as the bell above: an
-  // offer arrives because a VENDOR did something, not this browser.
-  const { data: openOfferCount = 0 } = useQuery({
-    queryKey: ["buyer", "requests"],
-    queryFn: fetchMyRequests,
-    enabled: Boolean(buyer),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-    select: ({ requests }) =>
-      requests
-        .filter((r) => r.status === "active")
-        .reduce((sum, r) => sum + r.acceptedCount, 0),
   });
 
   // A push landing while /chat is open (the service worker posts
@@ -415,64 +367,19 @@ export function ConversationSidebar() {
           {identity && (
             <>
               <nav className="px-3 pb-3 shrink-0 space-y-0.5">
-                <MenuLink
-                  href="/chat/notifications"
-                  icon={<BellIcon size={19} className="shrink-0" />}
-                  label="Notifications"
-                  active={pathname === "/chat/notifications"}
-                  onNavigate={closeOnMobile}
-                  badge={unreadCount}
-                />
-                <MenuLink
-                  href="/chat/shopping-plan"
-                  icon={<ShoppingCartIcon size={19} className="shrink-0" />}
-                  label="Shopping Plans"
-                  active={pathname === "/chat/shopping-plan"}
-                  onNavigate={closeOnMobile}
-                />
-                {/* Constantly visible, whichever identity is signed in
-                    (2026-09-27, explicit product direction). Was gated on
-                    `buyer`, on the reasoning that a Buyer Request is keyed to
-                    a Buyer document — true until a vendor could post one too,
-                    which is what made gating it on the buyer session wrong: a
-                    vendor who posts a request has to be able to open the page
-                    that lists it. This page is "requests I POSTED"; the
-                    requests referred TO a vendor stay on the dashboard's own
-                    buyer-requests page, a different surface entirely. */}
-                <MenuLink
-                  href="/chat/requests"
-                  icon={<ClipboardListIcon size={19} className="shrink-0" />}
-                  label="Your requests"
-                  active={pathname === "/chat/requests"}
-                  onNavigate={closeOnMobile}
-                  badge={openOfferCount}
-                  badgeNoun={openOfferCount === 1 ? "offer" : "offers"}
-                />
-                {/* Buyers only. Opens the Hub's own page, outside this sidebar,
-                    so the directory has the full width. A guest is asked to
-                    sign in there. */}
+                {/* Everything that used to be listed here — Shopping Plans,
+                    Your requests, Your orders, Your services — is a page of
+                    its own under the buyer shell now (2026-12-03), and /chat is
+                    just the AI search thread with its history. The one link
+                    kept is the way home: the Hub is the buyer's landing page.
+                    Credits stay in the meter above, so a guest still sees them. */}
                 <MenuLink
                   href="/hub"
-                  icon={<FeedIcon size={19} className="shrink-0" />}
-                  label="Vendors Hub"
+                  icon={<FeedIcon size={16} className="shrink-0" />}
+                  label="Hub"
                   active={pathname === "/hub"}
                   onNavigate={closeOnMobile}
                 />
-                {buyer && (
-                  <MenuLink
-                    href="/chat/orders"
-                    icon={<TruckIcon size={19} className="shrink-0" />}
-                    label="Your orders"
-                    active={pathname === "/chat/orders"}
-                    onNavigate={closeOnMobile}
-                  />
-                )}
-                {/* The credit meter briefly sat here as a third row
-                    (2026-09-01), then moved to the header, then to the
-                    composer — see CreditsSidebarMeter's own header comment
-                    for the full history. It's back in this sidebar again
-                    (2026-09-12), but ABOVE this buyer-gated nav, not in it —
-                    a guest with no buyer cookie needs to see it too. */}
               </nav>
 
               <div className="mx-3 mb-3 border-t border-gray-200/70 shrink-0" />
@@ -492,8 +399,10 @@ export function ConversationSidebar() {
               onClick={startNewChat}
               className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-surface border border-gray-200 hover:border-orange-200 hover:bg-orange-50/40 transition-colors cursor-pointer"
             >
-              <MessageSquarePlusIcon size={19} className="text-orange-500" />
-              <span className="text-sm font-medium text-ink">New chat</span>
+              <MessageSquarePlusIcon size={16} className="text-orange-500" />
+              <span className="text-dash-body font-medium text-ink">
+                New chat
+              </span>
             </button>
           </div>
 
@@ -571,7 +480,7 @@ export function ConversationSidebar() {
                           className="text-gray-300 group-hover:text-orange-400 shrink-0 mt-0.5 transition-colors"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm text-ink truncate">
+                          <span className="block text-dash-body text-ink truncate">
                             {c.title}
                           </span>
                           <span className="block text-[11px] text-gray-400 mt-0.5">
@@ -686,14 +595,16 @@ function AccountFooter({ name, avatar }: { name: string; avatar?: string }) {
     <div className="shrink-0 border-t border-gray-200/70 px-3 py-3">
       <div className="flex items-center gap-2.5 px-1">
         <Avatar src={avatar} label={getInitial(name)} className="h-7 w-7" />
-        <span className="min-w-0 flex-1 truncate text-sm text-ink">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-dash-body text-ink">
+          {name}
+        </span>
       </div>
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-500 transition-colors hover:bg-gray-200/50 hover:text-gray-700 cursor-pointer"
+        className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-dash-body font-medium text-gray-500 transition-colors hover:bg-gray-200/50 hover:text-gray-700 cursor-pointer"
       >
-        <LogOutIcon size={19} className="shrink-0 text-gray-400" />
+        <LogOutIcon size={16} className="shrink-0 text-gray-400" />
         {/* "Log out", not "Sign out" (2026-09-05, per explicit request) —
             matches the label ChatHeader's own account menu already uses, so
             the two places this action lives don't say two different things

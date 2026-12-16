@@ -13,18 +13,34 @@ export type { Buyer };
 interface BuyerStore {
   buyer: Buyer | null;
   setBuyer: (buyer: Buyer | null) => void;
+  /** Update the saved payout account after the buyer saves one. */
+  setBuyerPayout: (payout: Buyer["payout"]) => void;
   clearBuyer: () => void;
 }
 
 export const useBuyerStore = create<BuyerStore>()((set) => ({
   buyer: null,
   setBuyer: (buyer) => {
-    set({ buyer });
+    // Same reason as userStore.setUser: sign-in responses do not carry
+    // `payout`, and a known account must not vanish because of that.
+    set((state) => ({
+      buyer:
+        buyer &&
+        buyer.payout === undefined &&
+        state.buyer?.id === buyer.id &&
+        state.buyer.payout !== undefined
+          ? { ...buyer, payout: state.buyer.payout }
+          : buyer,
+    }));
     if (buyer) {
       exhaustGuestCredits();
       markSessionSettled();
     }
   },
+  setBuyerPayout: (payout) =>
+    set((state) => ({
+      buyer: state.buyer ? { ...state.buyer, payout } : null,
+    })),
   clearBuyer: () => {
     resetSessionSync();
     set({ buyer: null });

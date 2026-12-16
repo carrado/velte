@@ -64,6 +64,7 @@ export function buildTurnSnapshot(
     weakProducts: event.weakProducts,
     stores,
     furtherStores,
+    casualServices: event.casualServices ?? [],
     storesQuery: event.storesQuery,
     productStores: event.productStores,
     storeServices: event.storeServices,
