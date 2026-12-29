@@ -4,6 +4,8 @@
 import { usePathname } from "next/navigation";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";
 import { useUserStore } from "@/store/userStore";
+import { useBuyerStore } from "@/store/buyerStore";
+import { useCartStore } from "@/store/cartStore";
 import { getInitial } from "@/lib/initials";
 import { BriefcaseIcon, CreditCardIcon } from "@/components/icons";
 import {
@@ -17,26 +19,38 @@ import {
 } from "@/hooks/usePendingBuyerRequests";
 import type { NavItem, NavSection } from "@/types/common";
 import {
+  BellIcon,
+  CalendarIcon,
   ClipboardListIcon,
+  FeedIcon,
   GiftIcon,
-  ShoppingCartIcon,
   ListIcon,
   MessageSquareIcon,
   PlusCircleIcon,
   SettingsIcon,
+  ShoppingCartIcon,
   StoreIcon,
-  WalletIcon,
   TruckIcon,
+  WalletIcon,
+  WrenchIcon,
 } from "@/components/icons/hero";
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function NavLink({
+  item,
+  active,
+  onClick,
+}: {
+  item: NavItem;
+  active: boolean;
+  onClick?: () => void;
+}) {
   const { navigate } = useNavigation();
 
   return (
     <button
       id={item.id}
       type="button"
-      onClick={() => navigate(item.href)}
+      onClick={onClick ?? (() => navigate(item.href))}
       className={`w-full flex items-center gap-3 py-2 px-3 rounded-lg text-dash-body cursor-pointer transition-colors ${
         active
           ? "bg-orange-500 text-white font-semibold"
@@ -63,14 +77,92 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-// Desktop-only navigation rail. Sits below the unified HubHeader.
+// Desktop navigation rail. Sits below the unified HubHeader and switches its
+// navigation on the user's activeRole.
 export default function Sidebar() {
   const pathname = usePathname();
   const userDetails = useUserStore((state) => state.user);
+  const buyer = useBuyerStore((state) => state.buyer);
+  const openCart = useCartStore((state) => state.openDrawer);
   const pendingRequests = usePendingBuyerRequests();
   const isEnterprise = isEnterpriseVendor(userDetails);
+  const buyerOnly =
+    userDetails?.activeRole === "buyer" || (Boolean(buyer) && !userDetails);
 
-  const sections: NavSection[] = [
+  const buyerSections: NavSection[] = [
+    {
+      title: "Discover",
+      items: [
+        {
+          label: "Hub",
+          icon: <FeedIcon size={16} />,
+          href: "/hub",
+          id: "buyer-hub-sidebar",
+        },
+        {
+          label: "Cart",
+          icon: <ShoppingCartIcon size={16} />,
+          href: "/cart",
+          id: "buyer-cart-sidebar",
+        },
+        {
+          label: "Orders",
+          icon: <TruckIcon size={16} />,
+          href: "/orders",
+          id: "buyer-orders-sidebar",
+        },
+        {
+          label: "Requests",
+          icon: <ClipboardListIcon size={16} />,
+          href: "/requests",
+          id: "buyer-requests-sidebar",
+        },
+        {
+          label: "Shopping Plans",
+          icon: <CalendarIcon size={16} />,
+          href: "/shopping-plan",
+          id: "buyer-plans-sidebar",
+        },
+        {
+          label: "Services",
+          icon: <WrenchIcon size={16} />,
+          href: "/services",
+          id: "buyer-services-sidebar",
+        },
+        {
+          label: "Gigs & Jobs",
+          icon: <BriefcaseIcon size={16} />,
+          href: "/gigs-jobs",
+          id: "buyer-gigs-sidebar",
+        },
+      ],
+    },
+    {
+      title: "Account",
+      items: [
+        {
+          label: "Billing",
+          icon: <CreditCardIcon size={16} />,
+          href: "/pricing?for=buyers",
+          id: "buyer-billing-sidebar",
+        },
+        {
+          label: "Notifications",
+          icon: <BellIcon size={16} />,
+          href: "/notifications",
+          id: "buyer-notifications-sidebar",
+        },
+        {
+          label: "Referrals",
+          icon: <GiftIcon size={16} />,
+          href: "/referrals",
+          id: "buyer-referrals-sidebar",
+        },
+      ],
+    },
+  ];
+
+  const vendorSections: NavSection[] = [
     {
       title: "Listings",
       items: [
@@ -168,15 +260,21 @@ export default function Sidebar() {
     },
   ];
 
+  const sections = buyerOnly ? buyerSections : vendorSections;
+
   const getFullPath = (relativePath: string) => {
     const clean = relativePath.replace(/^\//, "").replace(/\/$/, "");
     if (clean === "pricing") return "/pricing";
     if (clean === "hub") return "/hub";
+    if (relativePath.startsWith("/")) return relativePath;
     return `/${clean}`;
   };
 
   const isNavActive = (relativePath: string) => {
-    const clean = relativePath.replace(/^\//, "").replace(/\/$/, "");
+    const clean = relativePath
+      .replace(/^\//, "")
+      .split("?")[0]
+      .replace(/\/$/, "");
     if (clean === "pricing") return pathname === "/pricing";
     if (clean === "products/add") {
       return pathname === "/products/add";
@@ -192,7 +290,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="hidden lg:flex w-[240px] xl:w-[260px] h-full bg-surface flex-col border-r border-gray-200 dark:border-white/10 overflow-y-auto flex-shrink-0">
+    <aside className="hidden lg:flex w-[210px] xl:w-[228px] h-full bg-surface flex-col border-r border-gray-200 dark:border-white/10 overflow-y-auto flex-shrink-0">
       <nav className="flex-1 flex-col px-3 py-4 space-y-5">
         {sections.map((section) => (
           <div key={section.title}>
@@ -205,6 +303,11 @@ export default function Sidebar() {
                   key={item.label}
                   item={{ ...item, href: getFullPath(item.href) }}
                   active={isNavActive(item.href)}
+                  onClick={
+                    buyerOnly && item.id === "buyer-cart-sidebar"
+                      ? openCart
+                      : undefined
+                  }
                 />
               ))}
             </div>

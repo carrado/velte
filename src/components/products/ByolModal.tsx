@@ -1,19 +1,19 @@
 "use client";
 
 import { useState, type ElementType } from "react";
-import { Motorcycle } from "@phosphor-icons/react";
+import { Motorcycle } from "@/components/icons/material";
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  Info,
-  ShieldCheck,
-  Truck,
-  X,
-} from "lucide-react";
+  ArrowLeftIcon as ArrowLeft,
+  ArrowRightIcon as ArrowRight,
+  BuildingIcon as Building2,
+  InfoIcon as Info,
+  ShieldCheckIcon as ShieldCheck,
+  TruckIcon as Truck,
+  CloseIcon as X,
+} from "@/components/icons";
 import { modalScrimClass } from "@/lib/modalScrim";
 import { ApiError } from "@/lib/api-client";
 import { DeliveryOptionList } from "@/components/delivery/DeliveryOptionList";

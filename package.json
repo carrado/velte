@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 4001",
-    "build": "next build",
+    "dev": "next dev -p 4001 --webpack",
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=10240 next build",
     "start": "next start -p 4001",
     "lint": "eslint",
     "prettier-fix": "prettier --write .",
@@ -62,6 +62,7 @@
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "babel-plugin-react-compiler": "1.0.0",
+    "cross-env": "^7.0.3",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "husky": "^8.0.0",

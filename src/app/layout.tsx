@@ -13,7 +13,6 @@ import ReferralCapture from "@/components/ReferralCapture";
 import MetaPixel from "@/components/MetaPixel";
 import BlockedAccountModal from "@/components/BlockedAccountModal";
 import { CartDrawerHost } from "@/components/cart/CartDrawer";
-import BottomNav from "@/components/BottomNav";
 import { NavigationProgressProvider as ChatNavigationProgressProvider } from "@/components/chat/ChatNavigationProgressContext";
 import { NavigationProgressProvider as HubNavigationProgressProvider } from "@/components/hub/HubNavigationProgressContext";
 import { IdentitySessionSync } from "@/components/chat/IdentitySessionSync";
@@ -269,6 +268,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/material-symbols-outlined.woff2"
+        />
         {/* Theme, before the first paint (2026-09-10) — in <head> rather than
             <body> so it runs before any of the page renders, not after the
             first chunk of markup has already been laid out. The server cannot
@@ -319,8 +324,6 @@ export default function RootLayout({
               <HubNavigationProgressProvider>
                 <ChatNavigationProgressProvider>
                   {children}
-                  {/* Signed-in tab bar — every app page except marketing/auth/legal. */}
-                  <BottomNav />
                 </ChatNavigationProgressProvider>
               </HubNavigationProgressProvider>
             </CreditsModalProvider>

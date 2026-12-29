@@ -26,7 +26,7 @@ import {
   ShieldCheck,
   MapPin,
   Wrench,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { useUserStore } from "@/store/userStore";
 import { useBuyerStore } from "@/store/buyerStore";
 

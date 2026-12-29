@@ -12,7 +12,7 @@ import {
   Folder,
   MapPin,
   Users,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { MapPinBrokenIllustration } from "@/components/icons";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";
 import { VendorPostGigModal } from "@/components/hub/VendorPostGigModal";

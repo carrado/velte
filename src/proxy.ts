@@ -157,7 +157,6 @@ const marketingRoutes = [
 ];
 
 const VENDOR_COOKIE = "auth_token";
-const BUYER_COOKIE = "buyer_auth_token";
 
 function matchesRoutePrefix(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
@@ -166,35 +165,22 @@ function matchesRoutePrefix(pathname: string, route: string): boolean {
 async function readSessions(request: NextRequest) {
   const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
   const vendorToken = request.cookies.get(VENDOR_COOKIE)?.value;
-  const buyerToken = request.cookies.get(BUYER_COOKIE)?.value;
   let userId: string | null = null;
-  let buyerId: string | null = null;
+  let activeRole: string | null = null;
   const dead: string[] = [];
 
   if (vendorToken) {
     try {
       const { payload } = await jwtVerify(vendorToken, secret);
       userId = (payload.userId as string) || null;
+      activeRole = (payload.activeRole as string) || null;
       if (!userId) dead.push(VENDOR_COOKIE);
     } catch {
       dead.push(VENDOR_COOKIE);
     }
   }
 
-  if (buyerToken) {
-    try {
-      const { payload } = await jwtVerify(buyerToken, secret);
-      if (payload.type === "buyer" && typeof payload.buyerId === "string") {
-        buyerId = payload.buyerId;
-      } else {
-        dead.push(BUYER_COOKIE);
-      }
-    } catch {
-      dead.push(BUYER_COOKIE);
-    }
-  }
-
-  return { userId, buyerId, dead };
+  return { userId, activeRole, dead };
 }
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -237,14 +223,19 @@ function isAllowedApiOrigin(request: NextRequest): boolean {
 
   // Allow non-browser / server-to-server calls without Origin/Referer when no
   // browser session cookie is attached (e.g. internal health checks/webhooks).
-  const hasSessionCookie =
-    Boolean(request.cookies.get(VENDOR_COOKIE)?.value) ||
-    Boolean(request.cookies.get(BUYER_COOKIE)?.value);
+  const hasSessionCookie = Boolean(request.cookies.get(VENDOR_COOKIE)?.value);
   return !hasSessionCookie;
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Static assets (fonts, images, icons under /public) are always served —
+  // the auth branches below would otherwise redirect e.g. the Material
+  // Symbols .woff2 to /auth/login and the icons render as plain letters.
+  if (/\.[a-zA-Z0-9]+$/.test(pathname)) {
+    return NextResponse.next();
+  }
 
   // 🚫 Block direct browser navigation to API routes.
   // Real app calls go through fetch() (Sec-Fetch-Dest: empty / Sec-Fetch-Mode: cors|same-origin).
@@ -302,14 +293,14 @@ export async function proxy(request: NextRequest) {
     return clearSessionCookies(NextResponse.next(), dead);
   }
 
-  const { userId, buyerId, dead } = await readSessions(request);
+  const { userId, activeRole, dead } = await readSessions(request);
   const pass = (response: NextResponse) => clearSessionCookies(response, dead);
 
   // A cookie was presented and none of it still verifies. That is a logged-in
   // session that has expired (or been tampered with). Drop it and send the
   // person to sign in, unless they are already on a page that stays open
   // without an account.
-  if (dead.length > 0 && !userId && !buyerId && !isLoggedOutAllowed(pathname)) {
+  if (dead.length > 0 && !userId && !isLoggedOutAllowed(pathname)) {
     const loginUrl = new URL("/auth/login", request.url);
     loginUrl.searchParams.set(
       "redirect",
@@ -320,7 +311,7 @@ export async function proxy(request: NextRequest) {
 
   // No session at all. The marketing site stays reachable. Any app screen
   // (Hub, chat, a store, the marketplace, the dashboard) requires a sign-in.
-  if (!userId && !buyerId && !isLoggedOutAllowed(pathname)) {
+  if (!userId && !isLoggedOutAllowed(pathname)) {
     const loginUrl = new URL("/auth/login", request.url);
     const next = pathname + (request.nextUrl.search || "");
     if (next !== "/auth/login") {
@@ -337,7 +328,7 @@ export async function proxy(request: NextRequest) {
 
     // Single product slug: /{slug}
     if (segs.length === 1 && isProductSlugSegment(segs[0])) {
-      if (!userId && !buyerId) {
+      if (!userId) {
         const loginUrl = new URL("/auth/login", request.url);
         loginUrl.searchParams.set(
           "redirect",
@@ -352,7 +343,7 @@ export async function proxy(request: NextRequest) {
 
     // Direct /p/... hits (e.g. /p/{slug} or /p/{id})
     if (segs.length >= 1 && segs[0] === "p") {
-      if (!userId && !buyerId) {
+      if (!userId) {
         const target =
           segs.length === 2 && isProductSlugSegment(segs[1])
             ? `/${segs[1]}`
@@ -389,7 +380,10 @@ export async function proxy(request: NextRequest) {
       (route) => matchesRoutePrefix(pathname, route) && route !== "/",
     )
   ) {
-    if (userId) {
+    // Buyers are allowed to keep browsing these pages (2026-12-29) — they
+    // were previously bounced back to /hub, which made every link out of the
+    // buyer shell look broken. Only a vendor session is still sent home.
+    if (userId && activeRole !== "buyer") {
       return pass(NextResponse.redirect(new URL("/wallet", request.url)));
     }
     return pass(NextResponse.next());
@@ -404,16 +398,14 @@ export async function proxy(request: NextRequest) {
       // A signed-in buyer's home is the Hub — checked before the PWA branch
       // so an app installed with the old `/?source=pwa` start_url still
       // opens on it instead of bouncing through the login page.
-      if (buyerId) {
-        return pass(NextResponse.redirect(new URL("/hub", request.url)));
-      }
       if (request.nextUrl.searchParams.get("source") === "pwa") {
         return pass(NextResponse.redirect(new URL("/auth/login", request.url)));
       }
       return pass(NextResponse.next());
     }
-    // Logged-in vendor visits "/" -> default route is /wallet
-    return pass(NextResponse.redirect(new URL("/wallet", request.url)));
+    // Logged-in user: buyer activeRole -> Hub, otherwise dashboard wallet.
+    const home = activeRole === "buyer" ? "/hub" : "/wallet";
+    return pass(NextResponse.redirect(new URL(home, request.url)));
   }
 
   // Break path into segments
@@ -456,26 +448,14 @@ export async function proxy(request: NextRequest) {
     "/opportunities",
     "/gigs-jobs",
   ];
-  const buyerJobPage =
-    pathname.startsWith("/gigs-jobs/jobs/") &&
-    pathname.length > "/gigs-jobs/jobs/".length;
-  if (
-    !userId &&
-    buyerId &&
-    (buyerSharedRoutes.includes(pathname) || buyerJobPage)
-  ) {
-    return pass(NextResponse.next());
-  }
-
   if (isDashboardRoute) {
-    if (!token) {
+    // userId also covers a buyer session bridged from buyer_auth_token —
+    // those have no auth_token, so checking `token` alone bounced buyers to
+    // /auth/login?redirect=... on every dashboard route (gigs-jobs, etc).
+    if (!userId) {
       const loginUrl = new URL("/auth/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
       return pass(NextResponse.redirect(loginUrl));
-    }
-    if (!userId) {
-      const dest = buyerId ? "/hub" : "/";
-      return pass(NextResponse.redirect(new URL(dest, request.url)));
     }
     const response = NextResponse.next();
     response.headers.set("x-user-id", userId);

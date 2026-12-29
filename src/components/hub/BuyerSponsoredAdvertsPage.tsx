@@ -11,15 +11,15 @@ import {
   SearchIcon,
 } from "@/components/icons";
 import {
-  BarChart3,
-  CheckCircle2,
-  Eye,
-  Lightbulb,
-  MousePointer,
-  Share2,
-  Store,
-  TrendingUp,
-} from "lucide-react";
+  BarChartIcon as BarChart3,
+  CheckCircleIcon as CheckCircle2,
+  EyeIcon as Eye,
+  LightbulbIcon as Lightbulb,
+  TargetIcon as MousePointer,
+  ShareIcon as Share2,
+  StoreIcon as Store,
+  TrendingUpIcon as TrendingUp,
+} from "@/components/icons";
 import { ProtectedPosterPreview } from "@/components/hub/ProtectedPosterPreview";
 import { HubLink } from "@/components/hub/HubLink";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";

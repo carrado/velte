@@ -26,7 +26,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Sparkle,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 
 const LOGIN_PANEL: AuthPanelContent = {
   headline: "Welcome back.",

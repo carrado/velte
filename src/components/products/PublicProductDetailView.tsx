@@ -4,23 +4,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  CheckCircle2,
-  Clock,
-  Sparkles,
-  Share2,
-  Bike,
-  Plus,
-  Minus,
-  Maximize2,
-  HelpCircle,
-  ExternalLink,
-  ShoppingCart,
-} from "lucide-react";
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+  ShieldCheckIcon as ShieldCheck,
+  TruckIcon as Truck,
+  RefreshIcon as RotateCcw,
+  CheckCircleIcon as CheckCircle2,
+  ClockIcon as Clock,
+  SparklesIcon as Sparkles,
+  ShareIcon as Share2,
+  BikeIcon as Bike,
+  PlusIcon as Plus,
+  MinusIcon as Minus,
+  ExternalLinkIcon as Maximize2,
+  HelpCircleIcon as HelpCircle,
+  ExternalLinkIcon as ExternalLink,
+  ShoppingCartIcon as ShoppingCart,
+} from "@/components/icons";
 
 import {
   EnterpriseAvatarBadge,

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon as ArrowRight } from "@/components/icons";
 
 import {
   AlertCircleIcon,

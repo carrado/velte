@@ -351,11 +351,9 @@ export async function streamMediaResponse(
 
   // Extract session fingerprint from the incoming request
   const cookieHeader = req.headers.get("cookie") || "";
-  const authCookie =
-    cookieHeader.split(";").find((c) => c.trim().startsWith("auth_token=")) ||
-    cookieHeader
-      .split(";")
-      .find((c) => c.trim().startsWith("buyer_auth_token="));
+  const authCookie = cookieHeader
+    .split(";")
+    .find((c) => c.trim().startsWith("auth_token="));
   const clientIp =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||

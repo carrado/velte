@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect, type TouchEvent } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+} from "@/components/icons";
 import { ProtectedPosterPreview } from "./ProtectedPosterPreview";
 import { cn } from "@/lib/utils";
 

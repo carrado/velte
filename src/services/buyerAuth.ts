@@ -5,5 +5,7 @@ import { buyerApi } from "@/lib/buyer-api-client";
 // counts here (see buyer-api-client.ts's own comment). A vendor and a buyer
 // session legitimately coexist in the same browser on separate cookies.
 export function logoutBuyer(): Promise<{ ok: boolean }> {
-  return buyerApi.post<{ ok: boolean }>("/api/buyer-auth/logout");
+  // One logout endpoint for every role (unified identity): /api/auth/logout
+  // clears the single auth_token cookie (and any legacy buyer cookie).
+  return buyerApi.post<{ ok: boolean }>("/api/auth/logout");
 }

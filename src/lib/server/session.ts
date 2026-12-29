@@ -8,6 +8,8 @@ export const AUTH_COOKIE = "auth_token";
 
 export interface Session {
   userId: string;
+  activeRole: string;
+  buyerId?: string;
 }
 
 function secret(): Uint8Array {
@@ -20,7 +22,12 @@ export async function verifySession(token: string): Promise<Session | null> {
   try {
     const { payload } = await jwtVerify(token, secret());
     const userId = payload.userId as string | undefined;
-    return userId ? { userId } : null;
+    if (!userId) return null;
+    const activeRole =
+      (payload.activeRole as string | undefined) ??
+      (payload.type === "buyer" ? "buyer" : "vendor");
+    const buyerId = (payload.buyerId as string | undefined) || undefined;
+    return { userId, activeRole, buyerId };
   } catch {
     return null;
   }

@@ -13,7 +13,7 @@ import {
   ShoppingBag,
   MapPin,
   Lock,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import RolePicker from "./_components/RolePicker";
 import BuyerSignupPanel from "./_components/BuyerSignupPanel";
 import VendorSignupForm from "./_components/VendorSignupForm";

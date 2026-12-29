@@ -19,6 +19,9 @@ export interface UserLocation {
 
 export interface User {
   id: string;
+  /** The viewer's currently selected role on their account (buyer/vendor/
+   *  provider/employer/seeker). Drives which UI shell/pages render. */
+  activeRole?: string;
   name: string;
   email: string;
   country: string;

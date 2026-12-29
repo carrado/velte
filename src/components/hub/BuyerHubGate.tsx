@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, SignIn } from "@phosphor-icons/react";
+import { ArrowRight, SignIn } from "@/components/icons/material";
 
 // The buyer Hub is a buyer page. A guest, or a vendor without a buyer
 // session, stops here.

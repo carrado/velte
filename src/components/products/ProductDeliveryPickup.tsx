@@ -7,7 +7,13 @@ import {
   PackageIcon,
   TruckIcon,
 } from "@/components/icons";
-import { Bike, ShieldCheck, ArrowRight, Info, Building2 } from "lucide-react";
+import {
+  BikeIcon as Bike,
+  ShieldCheckIcon as ShieldCheck,
+  ArrowRightIcon as ArrowRight,
+  InfoIcon as Info,
+  BuildingIcon as Building2,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { DeliveryMethod } from "@/types/product";
 import type { DeliveryCheck } from "@/types/logistics";

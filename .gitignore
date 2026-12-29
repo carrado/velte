@@ -50,3 +50,4 @@ NOTES.md
 *.md
 /scripts
 *.docx
+.tmp_velte_dev.log

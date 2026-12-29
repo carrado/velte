@@ -93,7 +93,7 @@ function StatusBadge({ status }: { status: string }) {
     case "cancelled":
     case "closed":
       return (
-        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700 border border-gray-200 dark:bg-white/10 dark:text-gray-300 dark:border-white/10 whitespace-nowrap">
+        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700 border border-gray-200 dark:bg-white/15 dark:text-gray-800 dark:border-white/25 whitespace-nowrap">
           {status === "closed" ? "Closed" : "Cancelled"}
         </span>
       );
@@ -553,8 +553,16 @@ export function VendorOpportunitiesPage() {
               {/* Bottom Divider & Footer Actions */}
               <div className="mt-5 pt-3.5 border-t border-gray-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-ink/60 min-w-0 max-w-[200px] sm:max-w-none truncate">
-                  <MailIcon size={14} className="shrink-0 text-gray-400" />
-                  <span className="truncate">{job.applicationEmail}</span>
+                  {job.applicationEmail ? (
+                    <>
+                      <MailIcon size={14} className="shrink-0 text-gray-400" />
+                      <span className="truncate">{job.applicationEmail}</span>
+                    </>
+                  ) : (
+                    <span className="truncate">
+                      No longer accepting applications
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 ml-auto sm:ml-0">

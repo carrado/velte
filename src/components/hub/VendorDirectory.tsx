@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+} from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import {
   BadgeCheckIcon,

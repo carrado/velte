@@ -7,8 +7,11 @@ import {
   CalendarBlank,
   Envelope,
   MapPin,
-} from "@phosphor-icons/react";
-import { MapPinBrokenIllustration } from "@/components/icons";
+} from "@/components/icons/material";
+import {
+  JobClosedIllustration,
+  MapPinBrokenIllustration,
+} from "@/components/icons";
 import { optimizedImageUrl } from "@/lib/cloudinary";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatNaira, timeAgo } from "@/lib/utils";
@@ -115,6 +118,10 @@ export function BuyerJobDetailPage({ id }: { id: string }) {
   const place =
     job.workMode === "remote" ? "Remote" : job.location?.trim() || "Nigeria";
   const deadline = formatDeadline(job.deadline);
+  const closed =
+    job.status === "closed" ||
+    (Boolean(job.deadline) &&
+      new Date(job.deadline as string).getTime() < Date.now());
   const posted = job.createdAt ? timeAgo(job.createdAt) : null;
   const subject = encodeURIComponent(`Application: ${job.title}`);
 
@@ -124,7 +131,7 @@ export function BuyerJobDetailPage({ id }: { id: string }) {
     { label: "Work mode", value: mode, icon: Buildings },
     {
       label: "Applications",
-      value: deadline ? `Close ${deadline}` : "Open",
+      value: closed ? "Closed" : deadline ? `Close ${deadline}` : "Open",
       icon: CalendarBlank,
     },
   ];
@@ -156,8 +163,15 @@ export function BuyerJobDetailPage({ id }: { id: string }) {
                     {posted ? `Posted ${posted}` : "Open role"}
                   </p>
                 </div>
-                <span className="ml-auto inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#DCFCE7] px-2.5 py-0.5 text-xs font-semibold text-[#166534] lg:ml-2">
-                  Open
+                <span
+                  className={cn(
+                    "ml-auto inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold lg:ml-2",
+                    closed
+                      ? "border-gray-200 bg-gray-100 text-gray-700 dark:border-gray-400 dark:bg-white/15 dark:text-gray-800"
+                      : "border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]",
+                  )}
+                >
+                  {closed ? "Closed" : "Open"}
                 </span>
               </div>
               <h1 className="max-w-4xl text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
@@ -195,6 +209,29 @@ export function BuyerJobDetailPage({ id }: { id: string }) {
         ))}
       </div>
 
+      {closed && (
+        <div className="px-4 pt-6 sm:px-6 lg:px-10">
+          <div className="flex flex-col items-center gap-4 rounded-[12px] border border-dashed border-gray-300 bg-gray-50 px-6 py-8 text-center dark:border-white/15 dark:bg-white/[0.03] sm:flex-row sm:text-left">
+            <JobClosedIllustration size={96} className="shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-ink/40">
+                Applications closed
+              </p>
+              <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink">
+                This job has closed
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-ink/70">
+                {deadline
+                  ? `Applications for this role closed on ${deadline}. `
+                  : ""}
+                It is no longer open for applications — you can still read the
+                details below.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid w-full items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-10">
         <article className="rounded-[12px] border border-gray-200/80 bg-surface p-6 sm:p-8 dark:border-white/10">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-ink/40">
@@ -206,23 +243,38 @@ export function BuyerJobDetailPage({ id }: { id: string }) {
         </article>
 
         <aside className="rounded-[12px] border border-gray-200/80 bg-surface p-6 dark:border-white/10 lg:sticky lg:top-4">
-          <h2 className="text-base font-bold text-ink">Apply for this role</h2>
+          <h2 className="text-base font-bold text-ink">
+            {closed ? "Applications closed" : "Apply for this role"}
+          </h2>
           <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-ink/60">
-            Send your CV by email. {businessName} reads applications at this
-            address.
+            {closed
+              ? "This job has passed its closing date and no longer accepts applications."
+              : `Send your CV by email. ${businessName} reads applications at this address.`}
           </p>
-          <a
-            href={`mailto:${job.applicationEmail}?subject=${subject}`}
-            className={cn(
-              "mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#FF6B00] text-sm font-bold text-white hover:bg-orange-600",
-            )}
-          >
-            <Envelope size={16} />
-            Email your CV
-          </a>
-          <p className="mt-3 break-all text-center text-xs text-gray-500 dark:text-ink/60">
-            {job.applicationEmail}
-          </p>
+          {closed ? (
+            <span
+              aria-disabled="true"
+              className="mt-5 inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[12px] bg-gray-200 text-sm font-bold text-gray-500 dark:bg-white/10 dark:text-gray-400"
+            >
+              <Envelope size={16} />
+              Applications closed
+            </span>
+          ) : (
+            <>
+              <a
+                href={`mailto:${job.applicationEmail}?subject=${subject}`}
+                className={cn(
+                  "mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#FF6B00] text-sm font-bold text-white hover:bg-orange-600",
+                )}
+              >
+                <Envelope size={16} />
+                Email your CV
+              </a>
+              <p className="mt-3 break-all text-center text-xs text-gray-500 dark:text-ink/60">
+                {job.applicationEmail}
+              </p>
+            </>
+          )}
         </aside>
       </div>
     </div>

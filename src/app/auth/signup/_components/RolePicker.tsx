@@ -7,7 +7,7 @@ import {
   Storefront,
   ArrowRight,
   Truck,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 
 interface Props {
   onSelect: (role: "buyer" | "vendor") => void;

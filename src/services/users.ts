@@ -87,9 +87,7 @@ export const usersApi = {
   },
 
   getMe: async () => {
-    const { user } = await api.get<{ user: User }>(
-      "/api/auth/session?strict=vendor",
-    );
+    const { user } = await api.get<{ user: User }>("/api/auth/session");
     useUserStore.getState().setUser(user);
     return user;
   },
@@ -108,8 +106,8 @@ export const usersApi = {
         return null;
       }
       if (!res.ok) return null;
-      const data = (await res.json()) as { user?: User; vendor?: User };
-      const user = data.user ?? data.vendor ?? null;
+      const data = (await res.json()) as { user?: User };
+      const user = data.user ?? null;
       if (user) useUserStore.getState().setUser(user);
       return user;
     } catch {

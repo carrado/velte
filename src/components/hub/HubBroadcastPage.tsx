@@ -28,7 +28,7 @@ import {
   UploadSimple,
   Wallet,
   Users,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 
 import { HubHero } from "@/components/hub/HubHero";
 import { HubSidebarFooter } from "@/components/hub/HubSidebarFooter";

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import {
+  ArrowRightIcon as ArrowRight,
+  ChevronRightIcon as ChevronRight,
+} from "@/components/icons";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheckIcon,

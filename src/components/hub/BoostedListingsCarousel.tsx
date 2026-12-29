@@ -2,7 +2,10 @@
 
 import { useState, useRef, useEffect, useMemo, type TouchEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+} from "@/components/icons";
 import { CheckIcon, ZapIcon } from "@/components/icons";
 import { isEnterpriseVendor } from "@/components/EnterpriseBadge";
 import { cn, formatNaira } from "@/lib/utils";

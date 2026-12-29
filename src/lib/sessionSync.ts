@@ -2,7 +2,6 @@ import { useUserStore } from "@/store/userStore";
 import { useBuyerStore } from "@/store/buyerStore";
 import { goToServiceUnavailable } from "@/lib/serviceUnavailable";
 import type { User } from "@/types/user";
-import type { Buyer } from "@/types/buyer";
 
 // Global in-memory cache flag: once session resolution has completed in this browser
 // session (tab), navigating between pages will never trigger duplicate /api/auth/session requests.
@@ -50,7 +49,6 @@ export async function syncSession(options?: {
       if (res.status === 401) {
         sessionSettled = true;
         useUserStore.getState().clearUser();
-        useBuyerStore.getState().clearBuyer();
         return;
       }
 
@@ -63,14 +61,15 @@ export async function syncSession(options?: {
 
       if (!res.ok) throw new Error(`session check ${res.status}`);
 
-      const data = (await res.json()) as {
-        vendor: User | null;
-        buyer: Buyer | null;
-      };
+      const data = (await res.json()) as { user: User | null };
 
       sessionSettled = true;
-      if (data.vendor) useUserStore.getState().setUser(data.vendor);
-      if (data.buyer) useBuyerStore.getState().setBuyer(data.buyer);
+      if (!data.user) {
+        useUserStore.getState().clearUser();
+        useBuyerStore.getState().clearBuyer();
+        return;
+      }
+      useUserStore.getState().setUser(data.user);
     } catch {
       // transient failure, allow retry later on online/visibility
     } finally {

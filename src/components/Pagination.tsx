@@ -2,7 +2,10 @@
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import type { PaginationProps } from "@/types/common";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+} from "@/components/icons";
 
 export function Pagination({
   currentPage,

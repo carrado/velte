@@ -1,48 +1,48 @@
 "use client";
 
-import { forwardRef, type ComponentType, type SVGProps } from "react";
-import type { IconProps, IconWeight } from "@/types/common";
+import type { CSSProperties } from "react";
+import type { IconProps } from "@/types/common";
 
 /**
- * Factory behind Velte's icon set — thin wrappers over `@phosphor-icons/react`
- * that keep the existing `*Icon` names and `IconProps` (`size`, `className`,
- * `currentColor` via CSS) so call sites stay unchanged. Default weight is
- * `duotone`; pass `weight` on a call site (or bake a different default into
- * `wrapIcon`) for fill / regular / bold.
+ * Material Symbols Outlined icon factory (2026-12-30).
  *
- * `strokeWidth` is accepted and ignored — Phosphor uses `weight`, not stroke.
+ * Every icon in `src/components/icons/*` is now a direct Material Symbols
+ * ligature glyph — no Phosphor or Lucide intermediate. `createIcon` takes
+ * the exact symbol name from
+ * https://fonts.google.com/icons?icon.set=Material+Symbols+Outlined
+ * (e.g. "add", "arrow_back", "shopping_cart").
  */
-type PhosphorProps = {
-  size?: number | string;
-  weight?: IconWeight;
-  color?: string;
-  mirrored?: boolean;
-  alt?: string;
-  className?: string;
-} & SVGProps<SVGSVGElement>;
-
-type PhosphorComponent = ComponentType<PhosphorProps>;
-
-export function wrapIcon(
-  Phosphor: PhosphorComponent,
-  defaults: { weight?: IconWeight; displayName?: string } = {},
-) {
-  const defaultWeight = defaults.weight ?? "duotone";
-  const IconComponent = forwardRef<SVGSVGElement, IconProps>(function Icon(
-    { size = 24, strokeWidth: _strokeWidth, weight, ...props },
-    ref,
-  ) {
+export function createIcon(glyph: string) {
+  const Icon = ({
+    size = 24,
+    strokeWidth: _strokeWidth,
+    weight,
+    style,
+    className,
+    ...props
+  }: IconProps) => {
+    const fontSize = typeof size === "number" ? `${size}px` : size;
+    const filled = weight === "fill" || weight === "duotone";
+    const iconStyle: CSSProperties = {
+      fontSize,
+      width: fontSize,
+      height: fontSize,
+      fontVariationSettings: `"FILL" ${filled ? 1 : 0}, "wght" ${
+        weight === "bold" ? 600 : 400
+      }, "GRAD" 0, "opsz" 24`,
+      ...style,
+    };
     return (
-      <Phosphor
-        ref={ref}
-        size={size}
-        weight={weight ?? defaultWeight}
+      <span
         aria-hidden="true"
-        {...props}
-      />
+        className={`material-symbols-outlined ${className ?? ""}`}
+        style={iconStyle}
+        {...(props as Record<string, unknown>)}
+      >
+        {glyph}
+      </span>
     );
-  });
-  IconComponent.displayName =
-    defaults.displayName ?? Phosphor.displayName ?? "Icon";
-  return IconComponent;
+  };
+  Icon.displayName = glyph;
+  return Icon;
 }

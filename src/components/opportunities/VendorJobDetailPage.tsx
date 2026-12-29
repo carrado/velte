@@ -8,8 +8,11 @@ import {
   Clock,
   Envelope,
   MapPin,
-} from "@phosphor-icons/react";
-import { MapPinBrokenIllustration } from "@/components/icons";
+} from "@/components/icons/material";
+import {
+  JobClosedIllustration,
+  MapPinBrokenIllustration,
+} from "@/components/icons";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatNaira, timeAgo } from "@/lib/utils";
 import { closeJob, fetchJob } from "@/services/opportunities";
@@ -56,7 +59,7 @@ function StatusBadge({ status }: { status: string }) {
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border whitespace-nowrap",
         closed
-          ? "bg-gray-100 text-gray-700 border-gray-200 dark:bg-white/10 dark:text-gray-300 dark:border-white/10"
+          ? "bg-gray-100 text-gray-700 border-gray-200 dark:bg-white/15 dark:text-gray-800 dark:border-white/25"
           : "bg-[#DCFCE7] text-[#166534] border-[#BBF7D0] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40",
       )}
     >
@@ -202,6 +205,27 @@ export function VendorJobDetailPage({ id }: { id: string }) {
         </div>
       </section>
 
+      {job.status === "closed" && (
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-6 py-8 text-center dark:border-white/15 dark:bg-white/[0.03] sm:flex-row sm:text-left">
+          <JobClosedIllustration size={96} className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-ink/40">
+              Applications closed
+            </p>
+            <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink">
+              This job has closed
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-ink/70">
+              {deadline
+                ? `Applications for this role closed on ${deadline}. `
+                : ""}
+              It is no longer open for applications and buyers can no longer
+              apply.
+            </p>
+          </div>
+        </section>
+      )}
+
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {facts.map((fact) => (
           <div
@@ -224,26 +248,6 @@ export function VendorJobDetailPage({ id }: { id: string }) {
         <p className="mt-3 text-sm sm:text-base text-gray-700 dark:text-ink/80 leading-relaxed whitespace-pre-wrap">
           {job.description}
         </p>
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-2xl border border-gray-200/80 bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8 dark:border-white/10 shadow-xs">
-        <div className="min-w-0">
-          <h2 className="text-[11px] font-bold tracking-wider text-gray-400 uppercase dark:text-ink/40">
-            Send applications to
-          </h2>
-          <a
-            href={`mailto:${job.applicationEmail}`}
-            className="mt-2 inline-flex items-center gap-2 text-base font-semibold text-[#FF6B00] hover:underline break-all"
-          >
-            <Envelope size={18} />
-            {job.applicationEmail}
-          </a>
-        </div>
-        {deadline && (
-          <p className="text-sm font-medium text-gray-600 dark:text-ink/70 sm:text-right">
-            Closes {deadline}
-          </p>
-        )}
       </section>
     </div>
   );

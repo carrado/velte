@@ -15,7 +15,7 @@ import {
   EyeSlash,
   Lock,
   User as UserIcon,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { GoogleSignInButton } from "@/components/chat/GoogleSignInButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

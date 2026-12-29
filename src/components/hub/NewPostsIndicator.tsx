@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUpIcon as ArrowUp } from "@/components/icons";
 
 interface NewPostsIndicatorProps {
   count: number;

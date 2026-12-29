@@ -6,13 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  ArrowRight,
+  ArrowRightIcon as ArrowRight,
   CheckCircleIcon,
-  Headphones,
-  HelpCircle,
-  MessageSquare,
-  Sparkles,
-} from "lucide-react";
+  HeadphonesIcon as Headphones,
+  HelpCircleIcon as HelpCircle,
+  MessageSquareIcon as MessageSquare,
+  SparklesIcon as Sparkles,
+} from "@/components/icons";
 import { toast } from "sonner";
 
 import { HubHeader } from "@/components/hub/HubHeader";

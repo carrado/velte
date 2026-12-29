@@ -1,7 +1,7 @@
 "use client";
 
 import { useTheme } from "@/components/ThemeProvider";
-import { Moon, Sun } from "lucide-react";
+import { MoonIcon as Moon, SunIcon as Sun } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export function ThemeToggleButton({ className }: { className?: string }) {

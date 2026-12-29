@@ -12,7 +12,7 @@ import {
   Truck,
   Wrench,
   X,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { modalScrimClass } from "@/lib/modalScrim";
 import { cn, formatNaira } from "@/lib/utils";
 import {

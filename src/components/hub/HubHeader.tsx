@@ -57,7 +57,10 @@ export function HubHeader({
   const isEnterprise = isEnterpriseVendor(userDetails);
   // Buyer-only mobile: feed/cart/alerts live in the bottom nav; search sits
   // between logo and avatar on one row.
-  const isBuyerOnly = Boolean(buyer) && !userDetails;
+  // Unified session: buyers also carry a User, so the role (not the presence
+  // of a User) decides which header renders.
+  const isBuyerOnly =
+    userDetails?.activeRole === "buyer" || (Boolean(buyer) && !userDetails);
 
   const vendorDashboardId = userDetails?.id ?? buyer?.linkedVendorId ?? null;
   const dashboardNeedsSignIn = !userDetails && Boolean(buyer?.linkedVendorId);

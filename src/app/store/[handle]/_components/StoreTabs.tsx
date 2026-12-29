@@ -32,7 +32,7 @@ import {
   CheckCircle,
   X,
   MagnifyingGlassPlus,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cartStore";
 import { useBuyerStore } from "@/store/buyerStore";

@@ -5,27 +5,27 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Search,
-  Camera,
-  Sparkles,
-  MessageCircle,
-  CheckCircle2,
-  ShieldCheck,
-  Store,
-  Users,
-  Wallet,
-  ArrowRight,
-  Clock,
-  MapPin,
-  TrendingUp,
-  Zap,
-  Check,
-  X,
-  ShoppingBag,
-  Bot,
-  HelpCircle,
-  ExternalLink,
-} from "lucide-react";
+  SearchIcon as Search,
+  CameraIcon as Camera,
+  SparklesIcon as Sparkles,
+  MessageCircleIcon as MessageCircle,
+  CheckCircleIcon as CheckCircle2,
+  ShieldCheckIcon as ShieldCheck,
+  StoreIcon as Store,
+  UsersIcon as Users,
+  WalletIcon as Wallet,
+  ArrowRightIcon as ArrowRight,
+  ClockIcon as Clock,
+  MapPinIcon as MapPin,
+  TrendingUpIcon as TrendingUp,
+  ZapIcon as Zap,
+  CheckIcon as Check,
+  CloseIcon as X,
+  HandbagIcon as ShoppingBag,
+  BotIcon as Bot,
+  HelpCircleIcon as HelpCircle,
+  ExternalLinkIcon as ExternalLink,
+} from "@/components/icons";
 
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";

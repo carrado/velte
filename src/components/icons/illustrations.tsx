@@ -406,3 +406,49 @@ export const UtensilsIllustration = createIllustration(
     <circle fill={WHITE} cx="16.4" cy="7" r=".9" />
   </>,
 );
+
+export const JobClosedIllustration = createIllustration(
+  "JobClosedIllustration",
+  <>
+    {/* briefcase body */}
+    <rect fill={ORANGE_SOFT} x="3" y="7" width="18" height="13.5" rx="2" />
+    <path
+      fill={ORANGE}
+      d="M3 9.5V8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v1.5l-8.5 4a1 1 0 0 1-1 0L3 9.5Z"
+    />
+    <path
+      fill="none"
+      stroke={INK}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      d="M9 7V5.2a1.2 1.2 0 0 1 1.2-1.2h3.6a1.2 1.2 0 0 1 1.2 1.2V7"
+    />
+    {/* closed padlock badge */}
+    <circle
+      fill={WHITE}
+      cx="17.5"
+      cy="16.5"
+      r="5"
+      stroke={INK}
+      strokeWidth={1.4}
+    />
+    <path
+      fill="none"
+      stroke={INK}
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      d="M16 16.5v-1.2a1.5 1.5 0 0 1 3 0v1.2"
+    />
+    <rect fill={INK} x="15.2" y="16.4" width="4.6" height="3.6" rx=".9" />
+    <circle fill={WHITE} cx="17.5" cy="18.1" r=".55" />
+    <rect
+      fill={INK}
+      opacity={0.18}
+      x="3"
+      y="19.2"
+      width="10"
+      height="1.3"
+      rx=".6"
+    />
+  </>,
+);

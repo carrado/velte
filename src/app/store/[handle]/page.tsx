@@ -5,7 +5,6 @@ import { getPublicStore } from "@/lib/server/store";
 import { formatMetadataImageUrl } from "@/lib/media";
 import { BackendError, backendData } from "@/lib/server/backend";
 import { AUTH_COOKIE } from "@/lib/server/session";
-import { BUYER_AUTH_COOKIE } from "@/lib/server/buyerSession";
 import { getOptionalUserId } from "@/lib/server/guards";
 import { normalizeWhatsappNumber } from "@/lib/whatsapp";
 import { buildChatLink } from "@/lib/chatLink";
@@ -26,25 +25,21 @@ async function getServerSession(): Promise<{
 }> {
   try {
     const jar = await cookies();
-    const vendorToken = jar.get(AUTH_COOKIE)?.value;
-    const buyerToken = jar.get(BUYER_AUTH_COOKIE)?.value;
+    const token = jar.get(AUTH_COOKIE)?.value;
 
-    if (!vendorToken && !buyerToken) {
+    if (!token) {
       return { vendor: null, buyer: null };
     }
 
-    const parts: string[] = [];
-    if (vendorToken) parts.push(`${AUTH_COOKIE}=${vendorToken}`);
-    if (buyerToken) parts.push(`${BUYER_AUTH_COOKIE}=${buyerToken}`);
-
     const data = await backendData<{
-      vendor: (User & { _id?: string }) | null;
+      user: (User & { _id?: string }) | null;
       buyer: (Buyer & { _id?: string }) | null;
-    }>("/auth/me", { cookie: parts.join("; ") });
+    }>("/auth/me", { cookie: `${AUTH_COOKIE}=${token}` });
 
-    const vendor = data.vendor
-      ? { ...data.vendor, id: data.vendor.id ?? data.vendor._id }
+    const rawUser = data.user
+      ? { ...data.user, id: data.user.id ?? data.user._id }
       : null;
+    const vendor = rawUser && rawUser.activeRole !== "buyer" ? rawUser : null;
     const buyer = data.buyer
       ? { ...data.buyer, id: data.buyer.id ?? data.buyer._id }
       : null;

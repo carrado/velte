@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ServerCrash } from "lucide-react";
+import { ServerCrashIcon as ServerCrash } from "@/components/icons";
 import { safeReturnPath } from "@/lib/serviceUnavailable";
 
 // Shown whenever the session check answers 503 (see lib/serviceUnavailable.ts).

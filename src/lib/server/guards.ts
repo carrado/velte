@@ -39,7 +39,8 @@ export function applySetCookies(res: NextResponse, setCookie: string[]) {
 }
 
 export async function requireAuth(): Promise<
-  { userId: string; cookie: string } | { response: NextResponse }
+  | { userId: string; activeRole: string; cookie: string }
+  | { response: NextResponse }
 > {
   const token = (await cookies()).get(AUTH_COOKIE)?.value;
   if (!token) return { response: unauthorized() };
@@ -47,7 +48,11 @@ export async function requireAuth(): Promise<
   const session = await verifySession(token);
   if (!session) return { response: unauthorized() };
 
-  return { userId: session.userId, cookie: `${AUTH_COOKIE}=${token}` };
+  return {
+    userId: session.userId,
+    activeRole: session.activeRole,
+    cookie: `${AUTH_COOKIE}=${token}`,
+  };
 }
 
 /** Like requireAuth, but for pages that must render fine for a logged-out
@@ -70,11 +75,20 @@ export async function getOptionalUserId(): Promise<string | null> {
  *  null means no session, or an invalid one. */
 export async function getOptionalVendorAuth(): Promise<{
   userId: string;
+  activeRole: string;
   cookie: string;
 } | null> {
   const token = (await cookies()).get(AUTH_COOKIE)?.value;
   if (!token) return null;
   const session = await verifySession(token);
   if (!session) return null;
-  return { userId: session.userId, cookie: `${AUTH_COOKIE}=${token}` };
+  return {
+    userId: session.userId,
+    activeRole: session.activeRole,
+    cookie: `${AUTH_COOKIE}=${token}`,
+  };
 }
+
+/** Alias for the single user session (2026-12-27): there is no longer a
+ *  separate vendor session. */
+export const getOptionalUserAuth = getOptionalVendorAuth;

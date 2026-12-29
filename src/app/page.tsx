@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getOptionalVendorAuth } from "@/lib/server/guards";
+import { getViewerKind } from "@/lib/server/viewer";
 import HomePageContent from "./_components/HomePageContent";
 
 export const metadata: Metadata = {

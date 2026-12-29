@@ -145,10 +145,7 @@ export default function DashboardRootLayout({
             <div className="flex flex-1 min-h-0 overflow-hidden">
               <Sidebar />
 
-              <main
-                ref={mainRef}
-                className="flex-1 overflow-y-auto pb-14 sm:pb-0 min-w-0"
-              >
+              <main ref={mainRef} className="flex-1 overflow-y-auto min-w-0">
                 <div className="p-4 sm:p-6 space-y-6 text-dash-body antialiased">
                   {title && (
                     <div className="flex lg:hidden items-center justify-between pb-1">

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Briefcase, CaretDown, X } from "@phosphor-icons/react";
+import { Briefcase, CaretDown, X } from "@/components/icons/material";
 import { modalScrimClass } from "@/lib/modalScrim";
 import { cn } from "@/lib/utils";
 import { createJob } from "@/services/opportunities";

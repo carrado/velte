@@ -32,8 +32,12 @@ import {
   Users,
   Wrench,
   X,
-} from "@phosphor-icons/react";
-import { BarChart3, CheckCircle2, Trophy } from "lucide-react";
+} from "@/components/icons/material";
+import {
+  BarChartIcon as BarChart3,
+  CheckCircleIcon as CheckCircle2,
+  CrownIcon as Trophy,
+} from "@/components/icons";
 import {
   uploadProductMedia,
   validateImageFile,
@@ -1187,8 +1191,23 @@ export function BuyerGigsPage() {
                         <h2 className="text-base sm:text-lg font-bold text-ink leading-tight tracking-tight">
                           {job.title}
                         </h2>
-                        <span className="inline-flex items-center rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-xs font-semibold text-[#166534] border border-[#BBF7D0]">
-                          Open
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border",
+                            job.status === "closed" ||
+                              (Boolean(job.deadline) &&
+                                new Date(job.deadline as string).getTime() <
+                                  Date.now())
+                              ? "bg-gray-100 text-gray-700 border-gray-200 dark:bg-white/15 dark:text-gray-800 dark:border-white/25"
+                              : "bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]",
+                          )}
+                        >
+                          {job.status === "closed" ||
+                          (Boolean(job.deadline) &&
+                            new Date(job.deadline as string).getTime() <
+                              Date.now())
+                            ? "Closed"
+                            : "Open"}
                         </span>
                       </div>
 
@@ -1208,11 +1227,24 @@ export function BuyerGigsPage() {
 
                     <div className="pt-3 border-t border-gray-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2.5">
                       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-ink/60 truncate max-w-[200px]">
-                        <MailIcon
-                          size={14}
-                          className="shrink-0 text-gray-400"
-                        />
-                        <span className="truncate">{job.applicationEmail}</span>
+                        {job.status === "closed" ||
+                        (Boolean(job.deadline) &&
+                          new Date(job.deadline as string).getTime() <
+                            Date.now()) ? (
+                          <span className="truncate">
+                            No longer accepting applications
+                          </span>
+                        ) : (
+                          <>
+                            <MailIcon
+                              size={14}
+                              className="shrink-0 text-gray-400"
+                            />
+                            <span className="truncate">
+                              {job.applicationEmail}
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <button

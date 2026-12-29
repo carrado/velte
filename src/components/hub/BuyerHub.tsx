@@ -52,7 +52,7 @@ import {
   WrenchIcon,
   ZapIcon,
 } from "@/components/icons";
-import { ChevronRight } from "lucide-react";
+import { ChevronRightIcon as ChevronRight } from "@/components/icons";
 import type { IconComponent } from "@/types/common";
 import { useNavigation } from "@/components/hub/HubNavigationProgressContext";
 import { HubLink } from "@/components/hub/HubLink";
@@ -465,7 +465,7 @@ function FeaturedVendorsPanel({
   onUpgrade: () => void;
 }) {
   return (
-    <section className="bg-surface border border-gray-200 dark:border-white/10 rounded-none lg:rounded-2xl p-4 shadow-xs">
+    <section className="bg-surface border border-r-0 border-gray-200 dark:border-white/10 rounded-none lg:rounded-l-2xl lg:rounded-r-none p-4 shadow-xs">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-white/5">
         <div>
           <h3 className="text-sm font-bold text-ink">Featured Vendors</h3>
@@ -1037,7 +1037,9 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
   };
 
   return (
-    <div className="w-full">
+    <div className="-m-4 sm:-m-6">
+      {/* Full-bleed hero: cancels the shell's padding so the banner meets
+          the header and sidebar edges with no gap. */}
       <HubHero
         eyebrow="Vendor Hub"
         title={
@@ -1047,12 +1049,12 @@ export function BuyerHub({ home: initialHome }: { home: HubHome }) {
             local businesses
           </>
         }
-        subtitle="Find trusted vendors, great products and services, all in one place. Shop local. Support real businesses."
+        subtitle="Find trusted vendors, great products, and local services all in one place."
         photo="/hub/buyer-hub-purchase.jpg"
       />
 
-      <div className="w-full max-w-[1280px] mx-auto px-0 sm:px-6 py-0 sm:py-5">
-        <div className="grid grid-cols-1 items-start gap-1 lg:gap-5 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_330px]">
+      <div className="w-full max-w-6xl mx-auto pl-0 sm:pl-0 sm:pr-0 py-0 sm:py-6">
+        <div className="grid grid-cols-1 items-start gap-2 lg:gap-6 lg:grid-cols-[236px_minmax(0,1fr)] xl:grid-cols-[264px_minmax(0,1fr)_260px]">
           {/* ── LEFT COLUMN: Your Tools (Fixed / Sticky sidebar) ── */}
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
             <BuyerTools
@@ -2179,7 +2181,7 @@ function BuyerTools({
   const allSectors = prefs.promoSectors.length === 0;
 
   return (
-    <section className="rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-x border-gray-200 dark:border-white/10 bg-surface p-4 shadow-xs">
+    <section className="rounded-none sm:rounded-r-2xl sm:rounded-l-none border-y sm:border border-l-0 border-gray-200 dark:border-white/10 bg-surface p-4 shadow-xs">
       <div className="pb-3 border-b border-gray-100 dark:border-white/5">
         <h3 className="text-sm font-bold text-ink">Your Tools</h3>
         <p className="mt-0.5 text-[11px] text-gray-500 dark:text-ink/60">

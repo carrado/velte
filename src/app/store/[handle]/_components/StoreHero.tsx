@@ -10,7 +10,7 @@ import {
   Check,
   SealCheck,
   Copy,
-} from "@phosphor-icons/react";
+} from "@/components/icons/material";
 import { toast } from "sonner";
 import { getInitial } from "@/lib/initials";
 import { cn } from "@/lib/utils";

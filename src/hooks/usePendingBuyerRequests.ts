@@ -21,7 +21,12 @@ const REFRESH_MS = 60_000;
  */
 export function usePendingBuyerRequests(): number {
   const queryClient = useQueryClient();
-  const userId = useUserStore((s) => s.user?.id);
+  // Unified sessions put a buyer's User in the same store with
+  // activeRole "buyer" — the pending-requests feed is vendor-only, so a
+  // buyer session must never subscribe or hit /api/vendor/buyer-requests.
+  const userId = useUserStore((s) =>
+    s.user && s.user.activeRole !== "buyer" ? s.user.id : undefined,
+  );
   const [wsConnected, setWsConnected] = useState(
     () => sharedWsClient.getStatus().isConnected,
   );

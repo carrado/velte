@@ -117,7 +117,8 @@ export interface JobPosting {
   salaryMaxKobo: number | null;
   salaryPeriod: "month" | "year";
   salaryNegotiable: boolean;
-  applicationEmail: string;
+  /** Omitted by the API once the job is closed. */
+  applicationEmail?: string;
   deadline?: string | null;
   status: "open" | "closed";
   createdAt: string;

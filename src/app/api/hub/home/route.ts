@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getOptionalBuyerAuth } from "@/lib/server/buyerGuards";
+import { getViewerKind } from "@/lib/server/viewer";
 import { backendData } from "@/lib/server/backend";
 import { fail, getOptionalVendorAuth } from "@/lib/server/guards";
 import { listVendorOrders } from "@/lib/server/cart";
@@ -106,15 +107,19 @@ function proxyAdvertImages(home: HubHome): HubHome {
 // For vendors, aggregates storefront context, adverts, boosts, live business
 // performance (orders, sales, leads), and enriched timeline into a single payload.
 export async function GET(request: Request) {
-  const scope = new URL(request.url).searchParams.get("scope");
-  const vendorOnly = scope === "vendor";
-  const buyerOnly = scope === "buyer";
+  // The session cookie decides the view — no scope/audience query param.
+  const viewer = await getViewerKind();
+  const buyerAuth = viewer === "buyer" ? await getOptionalBuyerAuth() : null;
 
-  const vendorAuth = !buyerOnly ? await getOptionalVendorAuth() : null;
-  const buyerAuth = !vendorOnly ? await getOptionalBuyerAuth() : null;
-
-  // If vendorAuth is present (or vendorOnly), load the consolidated vendor hub
-  if (vendorAuth) {
+  // Vendor / guest: load the consolidated vendor hub.
+  if (viewer !== "buyer") {
+    const vendorAuth = await getOptionalVendorAuth();
+    if (!vendorAuth) {
+      return NextResponse.json(
+        { error: "Sign in to open the Hub.", code: "auth_required" },
+        { status: 401 },
+      );
+    }
     const cookie = vendorAuth.cookie;
     try {
       const [

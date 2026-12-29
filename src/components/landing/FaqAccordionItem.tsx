@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDownIcon as ChevronDown } from "@/components/icons";
 import type { FaqItem } from "@/types/common";
 import { cn } from "@/lib/utils";
 

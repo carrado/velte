@@ -1,50 +1,18 @@
 "use client";
 
-import {
-  ChatCircle,
-  ChatTeardropText,
-  NotePencil,
-  Phone,
-  Envelope,
-  EnvelopeSimple,
-  Bell,
-  BellSlash,
-  At,
-  ClipboardText,
-  FileText,
-  ListChecks,
-  Scroll,
-  Copyright,
-} from "@phosphor-icons/react";
-import { wrapIcon } from "./base";
+import { createIcon } from "./base";
 
-export const MessageCircleIcon = wrapIcon(ChatCircle, {
-  displayName: "MessageCircleIcon",
-});
-export const MessageSquareIcon = wrapIcon(ChatTeardropText, {
-  displayName: "MessageSquareIcon",
-});
-export const MessageSquarePlusIcon = wrapIcon(NotePencil, {
-  displayName: "MessageSquarePlusIcon",
-});
-export const PhoneIcon = wrapIcon(Phone, { displayName: "PhoneIcon" });
-export const MailIcon = wrapIcon(Envelope, { displayName: "MailIcon" });
-export const MailCheckIcon = wrapIcon(EnvelopeSimple, {
-  displayName: "MailCheckIcon",
-});
-export const BellIcon = wrapIcon(Bell, { displayName: "BellIcon" });
-export const BellOffIcon = wrapIcon(BellSlash, { displayName: "BellOffIcon" });
-export const AtSignIcon = wrapIcon(At, { displayName: "AtSignIcon" });
-export const ClipboardListIcon = wrapIcon(ClipboardText, {
-  displayName: "ClipboardListIcon",
-});
-export const FileTextIcon = wrapIcon(FileText, { displayName: "FileTextIcon" });
-export const FileCheckIcon = wrapIcon(ListChecks, {
-  displayName: "FileCheckIcon",
-});
-export const ScrollTextIcon = wrapIcon(Scroll, {
-  displayName: "ScrollTextIcon",
-});
-export const CopyrightIcon = wrapIcon(Copyright, {
-  displayName: "CopyrightIcon",
-});
+export const MessageCircleIcon = createIcon("chat_bubble");
+export const MessageSquareIcon = createIcon("sms");
+export const MessageSquarePlusIcon = createIcon("edit_note");
+export const PhoneIcon = createIcon("call");
+export const MailIcon = createIcon("mail");
+export const MailCheckIcon = createIcon("mail");
+export const BellIcon = createIcon("notifications");
+export const BellOffIcon = createIcon("notifications_off");
+export const AtSignIcon = createIcon("alternate_email");
+export const ClipboardListIcon = createIcon("content_paste");
+export const FileTextIcon = createIcon("description");
+export const FileCheckIcon = createIcon("checklist");
+export const ScrollTextIcon = createIcon("description");
+export const CopyrightIcon = createIcon("copyright");

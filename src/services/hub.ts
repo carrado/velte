@@ -43,15 +43,12 @@ export const hubRealtimeQueryOptions = {
   refetchOnWindowFocus: true,
 } as const;
 
+// The server decides the view from the session cookie; the argument is kept
+// only so existing callers keep compiling and is ignored.
 export async function fetchHubHome(
-  scope?: "vendor" | "buyer",
+  _scope?: "vendor" | "buyer",
 ): Promise<HubHome> {
-  if (scope === "vendor") {
-    return api.get<HubHome>("/api/hub/home?scope=vendor");
-  }
-  const path =
-    scope === "buyer" ? "/api/hub/home?scope=buyer" : "/api/hub/home";
-  const res = await fetch(path);
+  const res = await fetch("/api/hub/home");
   if (!res.ok) throw new ApiError(res.status, "Couldn't load the Hub.");
   return (await res.json()) as HubHome;
 }

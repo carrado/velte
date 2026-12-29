@@ -107,9 +107,9 @@ export function createNavigationProgress(config: NavigationProgressConfig) {
           });
         } catch (error) {
           if (navId !== navIdRef.current) return;
+          // A failed prefetch must not trap the user on the current page —
+          // the destination renders its own error/empty state, so still push.
           toast.error(getPrefetchFailureMessage(error));
-          resetProgressBar(navId);
-          return;
         }
 
         if (navId !== navIdRef.current) return;

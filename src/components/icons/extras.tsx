@@ -1,29 +1,18 @@
 "use client";
 
 import { forwardRef } from "react";
-import {
-  WifiHigh,
-  BatteryFull,
-  CellSignalFull,
-  Newspaper,
-  Path,
-  Rss,
-} from "@phosphor-icons/react";
-import type { IconProps } from "@/types/common";
-import { wrapIcon } from "./base";
 
-export const WifiIcon = wrapIcon(WifiHigh, { displayName: "WifiIcon" });
-export const BatteryIcon = wrapIcon(BatteryFull, {
-  displayName: "BatteryIcon",
-});
-export const SignalIcon = wrapIcon(CellSignalFull, {
-  displayName: "SignalIcon",
-});
-export const NewspaperIcon = wrapIcon(Newspaper, {
-  displayName: "NewspaperIcon",
-});
-export const RouteIcon = wrapIcon(Path, { displayName: "RouteIcon" });
-export const FeedIcon = wrapIcon(Rss, { displayName: "FeedIcon" });
+import type { IconProps } from "@/types/common";
+import { createIcon } from "./base";
+
+export const BikeIcon = createIcon("pedal_bike");
+
+export const WifiIcon = createIcon("wifi");
+export const BatteryIcon = createIcon("battery_full");
+export const SignalIcon = createIcon("signal_cellular_alt");
+export const NewspaperIcon = createIcon("newspaper");
+export const RouteIcon = createIcon("route");
+export const FeedIcon = createIcon("rss_feed");
 
 /**
  * Brand mark — Phosphor has no WhatsApp glyph, so this stays a hand SVG.
