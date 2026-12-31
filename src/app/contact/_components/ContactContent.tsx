@@ -172,7 +172,7 @@ export default function ContactContent() {
                         href="mailto:hello@velte.ng"
                         className="text-[#023337] hover:text-orange-500"
                       >
-                        hello@velte.ng
+                        veltetechnologies@gmail.com
                       </a>
                     </div>
                   </div>
